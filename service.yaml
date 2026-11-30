@@ -1,0 +1,5 @@
+schema_version: 1
+id: replace-with-repository-name
+kind: service
+summary: Replace with the repository's responsibility.
+stack: []
