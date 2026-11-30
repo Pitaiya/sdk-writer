@@ -1,5 +1,10 @@
 schema_version: 1
-id: replace-with-repository-name
-kind: service
-summary: Replace with the repository's responsibility.
-stack: []
+id: sdk-writer
+kind: app
+summary: Biblioteca que calcula as mudanças nos arquivos de contexto do repo do cliente, para o ms-context-manager aplicar.
+stack:
+  - go
+interfaces:
+  - name: sdk-writer-api
+    protocol: go-module
+dependencies: []

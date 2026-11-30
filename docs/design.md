@@ -1,0 +1,103 @@
+# Desenho do sdk-writer
+
+## O que é
+
+Uma biblioteca que entrega **métodos** para criar e atualizar, de forma padronizada, os arquivos que a Pitaiya mantém no repositório do cliente: o `service.yaml` e os documentos Markdown com frontmatter YAML. O serviço que a usa **aplica** o resultado.
+
+A biblioteca **nunca grava no disco, não faz commit e não fala com o GitHub**. Ela recebe a árvore atual do repositório, aplica as mudanças em memória e devolve um conjunto de mudanças (`ChangeSet`) com os arquivos a criar, alterar ou apagar.
+
+## Quem usa e como
+
+| Componente | Relação |
+| --- | --- |
+| `ms-context-manager` (Go) | Único escritor. Importa a biblioteca, monta o `ChangeSet` e o entrega ao `ms-integrations` (`pull_request.open`). |
+| `ms-integrations` | Aplica o `ChangeSet` no repo do cliente, abrindo o PR. Não conhece o formato dos arquivos. |
+| `desktop-app` (TS) | Não importa a biblioteca. Edita pelo `ms-context-manager`. |
+| `parrot` (Ruby) | Só lê o `service.yaml` e valida contra o mesmo schema. Não escreve. |
+| scanners | Nunca escrevem no repo do cliente. |
+
+## Modelo: abrir, alterar na memória, planejar
+
+```go
+ws, diags, err := sdkwriter.Open(fsys) // fs.FS somente leitura com a árvore do repo
+
+ws.Manifest().SetCriticality(manifest.High)
+ws.Manifest().SetDependencies("db", "cache")
+ws.UpsertNote(note.Spec{ID: "api", Type: "domain", Title: "API", Links: []string{"db"}})
+
+changes, err := ws.Plan() // ChangeSet em relação ao que foi aberto
+```
+
+Quem chama aplica o resultado. O `ms-context-manager` envia `changes.Files` ao `ms-integrations`. Em testes e no desenvolvimento local, `changeset.ApplyDir(dir, changes)` grava numa pasta.
+
+Um `ChangeSet` é uma lista de `FileChange{Path, Op, Content, Diff}`, com `Op` igual a `create`, `update` ou `delete`, e `Empty()` para saber se não há nada a fazer.
+
+## Garantias
+
+1. **Sem efeito colateral.** Só lê a árvore recebida e devolve dados.
+2. **Preserva o que não é dela.** No YAML, comentários, ordem das chaves e estilo ficam como estão (a edição é por nós, não por reserialização). No Markdown, o corpo é preservado byte a byte. A biblioteca só mexe no frontmatter e nos blocos gerenciados, delimitados por `<!-- pitaiya:begin <id> -->` e `<!-- pitaiya:end <id> -->`.
+3. **Cada campo tem dono.** O schema marca cada campo como `human` (declarado pelo usuário, como a `criticality`) ou `pitaiya` (mantido por nós). Mudar um campo humano exige `Override`. Sem ele, o método devolve `ErrHumanOwned` e o arquivo não muda.
+4. **Idempotente.** Planejar o mesmo estado duas vezes dá um `ChangeSet` vazio. Não nasce PR vazio nem ruído.
+5. **Determinística.** A mesma entrada gera os mesmos bytes: ordem de chaves estável, quebra de linha LF, nenhum carimbo de data.
+6. **Versionada.** Cada arquivo traz `schema_version`. A biblioteca lê versões antigas e as migra (`Migrate`), recusa escrever uma versão mais nova que a que conhece e preserva campos que não conhece.
+7. **Diagnósticos, não pânico.** `Open` tolera arquivo malformado e devolve `[]Diagnostic{Path, Line, Severity, Message}`.
+
+## Métodos da v1
+
+| Método | O que faz |
+| --- | --- |
+| `Open(fsys)` | Lê o `service.yaml` e os documentos da árvore e devolve um `Workspace` e os diagnósticos. |
+| `Manifest()` | Acesso ao `service.yaml`: `ID`, `Kind`, `Summary`, `Stack`, `Interfaces`, `Dependencies`, `Criticality`, com leitores e `Set*` tipados. |
+| `UpsertNote(spec)` e `RemoveNote(id)` | Cria, atualiza ou remove um documento. Só toca o frontmatter e os blocos gerenciados. |
+| `Link(from, to, relation)` | Registra uma relação entre documentos ou serviços no frontmatter. |
+| `Validate()` | Confere os arquivos contra o schema da versão deles. |
+| `Plan()` | Devolve o `ChangeSet`. |
+| `Migrate(path, version)` | Sobe um arquivo para outra versão do schema. |
+| `changeset.ApplyDir(dir, cs)` | Aplica numa pasta (testes e uso local). |
+
+## O que não é responsabilidade dela
+
+- Git, GitHub e PR: do `ms-integrations`.
+- Decidir **o que** escrever e quando: do `ms-context-manager`.
+- Ler o repo do cliente: quem chama monta o `fs.FS` (o `ms-context-manager` lê pelo `ms-integrations`).
+
+## Estrutura do repositório
+
+```
+sdk-writer/
+  go.mod                 módulo github.com/Pitaiya/sdk-writer
+  workspace.go           pacote raiz sdkwriter: Open, Workspace, Plan
+  manifest/              modelo do service.yaml, leitores e Set* tipados
+  note/                  documento Markdown com frontmatter, blocos gerenciados
+  schema/                JSON Schemas embutidos (go:embed), Validate, versões e Migrate
+  changeset/             ChangeSet, FileChange, diff, ApplyDir
+  internal/yamlx/        edição de YAML por nós, preservando comentários
+  internal/mdx/          separar e juntar frontmatter, achar blocos gerenciados
+  testdata/              árvores de entrada e saída esperada (golden)
+  docs/design.md         este documento
+  handoff/README.md      escopo, decisões e pendências
+```
+
+## Testes
+
+- **Golden:** árvore de entrada, mudança aplicada e `ChangeSet` esperado, em `testdata/`.
+- **Idempotência:** planejar duas vezes dá vazio.
+- **Preservação:** com comentários e texto humano gerados ao acaso, o que está fora dos campos e blocos gerenciados continua idêntico.
+- **Determinismo:** a mesma entrada gera os mesmos bytes, qualquer que seja a ordem das chamadas.
+- **Round-trip:** abrir e planejar sem alterar nada não muda nenhum arquivo.
+- **Schema:** todo arquivo gerado valida contra o schema da versão dele.
+- As árvores de `testdata/` podem ser reaproveitadas pelo `parrot` e por qualquer leitor para validar a leitura.
+- CI: `gofmt`, `go vet`, `go test -race -cover`, com piso de cobertura.
+
+## Versionamento
+
+Tags semânticas `vX.Y.Z`. Os serviços fixam a versão no `go.mod`. O repo é público, então `go get github.com/Pitaiya/sdk-writer@vX.Y.Z` não precisa de credencial.
+
+## Em aberto
+
+- **Linguagem.** Go é a proposta, porque o único consumidor que aplica é o `ms-context-manager`, em Go. Uma biblioteca Ruby, como o diagrama sugeria, obrigaria o manager a chamar um processo Ruby. A estrutura acima vale nas duas linguagens, mas precisa ser confirmada antes do primeiro código.
+- **Fonte do schema.** O `contracts` é a fonte da verdade. Como ele está vazio, os schemas começam em `schema/` e se mudam para lá depois, com um teste que acuse divergência.
+- **Onde ficam os documentos** no repo do cliente (a proposta é `docs/`) e **o esquema do frontmatter** (campos e relações).
+- **Dados de scan no `service.yaml`.** Gravar o resultado de cada execução gera um PR a cada scan. A proposta é gravar só fatos estáveis (dependências, interfaces) e deixar o resultado por execução no `ms-debt-manager`.
+- **`.parrot`.** O `ms-context-manager` também gera esse arquivo. Falta decidir se a biblioteca ganha um pacote para ele.
+- **`pull_request.open`** do `ms-integrations` precisa aceitar `delete` além de `create` e `update`, para entregar um `ChangeSet` completo.
