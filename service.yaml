@@ -1,7 +1,6 @@
 schema_version: 1
 id: sdk-writer
 kind: app
-summary: Biblioteca que calcula as mudanças nos arquivos de contexto do repo do cliente, para o ms-context-manager aplicar.
 stack:
   - go
 interfaces:

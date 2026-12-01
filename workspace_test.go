@@ -108,7 +108,7 @@ func TestOpenWithoutAManifestAllowsCreatingOne(t *testing.T) {
 		t.Fatal("nothing to plan before creating")
 	}
 
-	err := ws.CreateManifest(manifest.Spec{ID: "payments", Kind: "service", Summary: "Handles payments.", Stack: []string{"go"}})
+	err := ws.CreateManifest(manifest.Spec{ID: "payments", Kind: "service", Stack: []string{"go"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,7 +125,7 @@ func TestOpenWithoutAManifestAllowsCreatingOne(t *testing.T) {
 func TestCreateManifestRefusesToReplaceAnExistingOne(t *testing.T) {
 	ws, _ := open(t, tree(map[string]string{"service.yaml": sample}))
 
-	err := ws.CreateManifest(manifest.Spec{ID: "x", Kind: "app", Summary: "s"})
+	err := ws.CreateManifest(manifest.Spec{ID: "x", Kind: "app"})
 
 	if !errors.Is(err, sdkwriter.ErrManifestExists) {
 		t.Fatalf("CreateManifest: %v", err)
@@ -135,7 +135,7 @@ func TestCreateManifestRefusesToReplaceAnExistingOne(t *testing.T) {
 func TestCreateManifestRejectsAnInvalidSpec(t *testing.T) {
 	ws, _ := open(t, tree(nil))
 
-	if err := ws.CreateManifest(manifest.Spec{ID: "BAD", Kind: "app", Summary: "s"}); !errors.Is(err, manifest.ErrInvalid) {
+	if err := ws.CreateManifest(manifest.Spec{ID: "BAD", Kind: "app"}); !errors.Is(err, manifest.ErrInvalid) {
 		t.Fatalf("CreateManifest: %v", err)
 	}
 	if ws.Manifest() != nil {
@@ -160,7 +160,7 @@ func TestOpenFailsWhenTheManifestIsNotYAML(t *testing.T) {
 }
 
 func TestPlanRefusesAChangeThatCannotBeApplied(t *testing.T) {
-	ws, _ := open(t, tree(map[string]string{"service.yaml": "schema_version: 2\nid: a\nkind: app\nsummary: s\nstack: []\n"}))
+	ws, _ := open(t, tree(map[string]string{"service.yaml": "schema_version: 2\nid: a\nkind: app\nstack: []\n"}))
 
 	if err := ws.Manifest().SetCriticality(manifest.High); !errors.Is(err, manifest.ErrUnsupportedVersion) {
 		t.Fatalf("SetCriticality: %v", err)
@@ -172,7 +172,7 @@ func TestPlanRefusesAChangeThatCannotBeApplied(t *testing.T) {
 
 func TestACreatedPlanAppliesToADirectory(t *testing.T) {
 	ws, _ := open(t, tree(nil))
-	_ = ws.CreateManifest(manifest.Spec{ID: "payments", Kind: "service", Summary: "Handles payments.", Stack: []string{"go"}})
+	_ = ws.CreateManifest(manifest.Spec{ID: "payments", Kind: "service", Stack: []string{"go"}})
 	plan, _ := ws.Plan()
 	dir := t.TempDir()
 

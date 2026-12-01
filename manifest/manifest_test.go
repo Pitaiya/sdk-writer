@@ -34,8 +34,8 @@ func messages(list []diagnostic.Diagnostic, sev diagnostic.Severity) []string {
 func TestReadsTheFields(t *testing.T) {
 	m := parse(t, sample)
 
-	if m.ID() != "payments" || m.Kind() != "service" || m.Summary() != "Handles payments." {
-		t.Fatalf("id/kind/summary = %q %q %q", m.ID(), m.Kind(), m.Summary())
+	if m.ID() != "payments" || m.Kind() != "service" {
+		t.Fatalf("id/kind = %q %q", m.ID(), m.Kind())
 	}
 	if !slices.Equal(m.Stack(), []string{"go"}) || !slices.Equal(m.Dependencies(), []string{"db"}) {
 		t.Fatalf("stack %v, dependencies %v", m.Stack(), m.Dependencies())
@@ -86,7 +86,6 @@ func TestRepeatingTheCurrentValueChangesNothing(t *testing.T) {
 	m := parse(t, sample)
 
 	for _, err := range []error{
-		m.SetSummary("Handles payments."),
 		m.SetStack([]string{"go"}),
 		m.SetDependencies([]string{"db"}),
 	} {
@@ -104,7 +103,6 @@ func TestReplacingAUserValueNeedsOverride(t *testing.T) {
 	m := parse(t, sample)
 
 	checks := map[string]error{
-		"summary":      m.SetSummary("Something else."),
 		"stack":        m.SetStack([]string{"ruby"}),
 		"dependencies": m.SetDependencies([]string{"cache"}),
 	}
@@ -169,7 +167,6 @@ func TestASetterRefusesOnlyWhatItsOwnChangeInvalidates(t *testing.T) {
 		"criticality":  m.SetCriticality("urgent", Override()),
 		"dependencies": m.SetDependencies([]string{"Bad Id"}, Override()),
 		"duplicate":    m.SetDependencies([]string{"db", "db"}, Override()),
-		"summary":      m.SetSummary("  ", Override()),
 		"docs_dir":     m.SetDocsDir("../outside", Override()),
 		"absolute":     m.SetDocsDir("/etc", Override()),
 		"dot":          m.SetDocsDir(".", Override()),
@@ -230,7 +227,7 @@ context:
 
 	errs := messages(m.Validate(), diagnostic.Error)
 	for _, want := range []string{
-		"id must be kebab-case", "kind must be one of", "summary is required",
+		"id must be kebab-case", "kind must be one of",
 		"stack must be a list of strings", "dependency", "criticality", "every interface", "docs_dir",
 	} {
 		if !slices.ContainsFunc(errs, func(s string) bool { return strings.Contains(s, want) }) {
@@ -247,7 +244,7 @@ context:
 func TestValidateReportsMissingRequiredFields(t *testing.T) {
 	errs := messages(parse(t, "criticality: low\n").Validate(), diagnostic.Error)
 
-	for _, want := range []string{"schema_version is required", "id is required", "kind is required", "summary is required", "stack is required"} {
+	for _, want := range []string{"schema_version is required", "id is required", "kind is required", "stack is required"} {
 		if !slices.Contains(errs, want) {
 			t.Fatalf("missing %q in %v", want, errs)
 		}
@@ -295,7 +292,7 @@ func TestParseFailsOnlyOnUnreadableYAML(t *testing.T) {
 
 func TestNewWritesTheKeysInAFixedOrder(t *testing.T) {
 	m, err := New("service.yaml", Spec{
-		ID: "payments", Kind: "service", Summary: "Handles payments.",
+		ID: "payments", Kind: "service",
 		Stack:        []string{"go"},
 		Interfaces:   []Interface{{Name: "http-api", Protocol: "http"}},
 		Dependencies: []string{"db"},
@@ -316,7 +313,7 @@ func TestNewWritesTheKeysInAFixedOrder(t *testing.T) {
 }
 
 func TestNewOmitsTheOptionalFieldsAndWritesAnEmptyStack(t *testing.T) {
-	m, err := New("service.yaml", Spec{ID: "worker-a", Kind: "worker", Summary: "Does work."})
+	m, err := New("service.yaml", Spec{ID: "worker-a", Kind: "worker"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -325,7 +322,7 @@ func TestNewOmitsTheOptionalFieldsAndWritesAnEmptyStack(t *testing.T) {
 }
 
 func TestNewIsDeterministic(t *testing.T) {
-	spec := Spec{ID: "a", Kind: "app", Summary: "s", Stack: []string{"go"}, Dependencies: []string{"b", "c"}}
+	spec := Spec{ID: "a", Kind: "app", Stack: []string{"go"}, Dependencies: []string{"b", "c"}}
 	first, _ := New("service.yaml", spec)
 	second, _ := New("service.yaml", spec)
 
@@ -335,11 +332,10 @@ func TestNewIsDeterministic(t *testing.T) {
 }
 
 func TestNewRejectsAnInvalidSpec(t *testing.T) {
-	valid := Spec{ID: "a", Kind: "app", Summary: "s"}
+	valid := Spec{ID: "a", Kind: "app"}
 	for name, mutate := range map[string]func(*Spec){
 		"id":          func(s *Spec) { s.ID = "A" },
 		"kind":        func(s *Spec) { s.Kind = "library" },
-		"summary":     func(s *Spec) { s.Summary = "" },
 		"dependency":  func(s *Spec) { s.Dependencies = []string{"Bad"} },
 		"criticality": func(s *Spec) { s.Criticality = "urgent" },
 		"docs_dir":    func(s *Spec) { s.DocsDir = "/abs" },
@@ -349,5 +345,17 @@ func TestNewRejectsAnInvalidSpec(t *testing.T) {
 		if _, err := New("service.yaml", spec); !errors.Is(err, ErrInvalid) {
 			t.Fatalf("%s: %v", name, err)
 		}
+	}
+}
+
+func TestALegacySummaryIsKeptAndOnlyWarned(t *testing.T) {
+	m := parse(t, sample+"summary: Handles payments.\n")
+
+	if errs := messages(m.Validate(), diagnostic.Error); len(errs) != 0 {
+		t.Fatalf("summary is no longer part of the format, but must not be an error: %v", errs)
+	}
+	warns := messages(m.Validate(), diagnostic.Warning)
+	if !slices.ContainsFunc(warns, func(s string) bool { return strings.Contains(s, `"summary"`) }) {
+		t.Fatalf("warnings = %v", warns)
 	}
 }

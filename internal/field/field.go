@@ -7,7 +7,6 @@ const (
 	SchemaVersion = "schema_version"
 	ID            = "id"
 	Kind          = "kind"
-	Summary       = "summary"
 	Stack         = "stack"
 	Interfaces    = "interfaces"
 	Dependencies  = "dependencies"

@@ -55,7 +55,7 @@ O frontmatter dos documentos de contexto (`service`, `runbook` e `interface`), a
 | Método | O que faz |
 | --- | --- |
 | `Open(fsys)` | Lê o `service.yaml` e os documentos da árvore e devolve um `Workspace` e os diagnósticos. Um `service.yaml` ausente não é erro. |
-| `Manifest()` | Acesso ao `service.yaml`: leitores (`ID`, `Kind`, `Summary`, `Stack`, `Interfaces`, `Dependencies`, `Criticality`, `DocsDir`) e `Set*` tipados (`SetSummary`, `SetStack`, `SetDependencies`, `SetCriticality`, `SetDocsDir`). |
+| `Manifest()` | Acesso ao `service.yaml`: leitores (`ID`, `Kind`, `Stack`, `Interfaces`, `Dependencies`, `Criticality`, `DocsDir`) e `Set*` tipados (`SetStack`, `SetDependencies`, `SetCriticality`, `SetDocsDir`). |
 | `CreateManifest(spec)` | Cria um `service.yaml` novo, com as chaves numa ordem fixa. |
 | `UpsertNote(spec)` | Cria um documento em `<docs_dir>/<id>.md` ou aplica os campos do `spec` a um existente (regra de dono; links só crescem; tudo ou nada). Recusa um documento novo que seria inválido, inclusive com `service` diferente do `service.yaml` ou interface não declarada nele. Só toca o frontmatter. |
 | `Note(id)` e `Notes()` | Consultam os documentos encontrados na pasta. |

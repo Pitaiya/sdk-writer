@@ -306,7 +306,7 @@ func TestPlanningTheSameDocumentsAgainIsEmpty(t *testing.T) {
 func TestACreatedPlanAppliesToADirectoryAndReopensCleanly(t *testing.T) {
 	ws, _ := open(t, tree(nil))
 	_ = ws.CreateManifest(manifest.Spec{
-		ID: "payments", Kind: "service", Summary: "Handles payments.", Stack: []string{"go"},
+		ID: "payments", Kind: "service", Stack: []string{"go"},
 		Interfaces: []manifest.Interface{{Name: "http-api", Protocol: "http"}}, DocsDir: "docs",
 	})
 	_, err := ws.UpsertNote(note.Spec{ID: "payments-overview", Type: note.ServiceDoc, Title: "Payments", Service: "payments"})

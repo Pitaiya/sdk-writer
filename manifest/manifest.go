@@ -65,7 +65,6 @@ type Interface struct {
 type Spec struct {
 	ID           string
 	Kind         string
-	Summary      string
 	Stack        []string
 	Interfaces   []Interface
 	Dependencies []string
@@ -78,7 +77,7 @@ var (
 	kinds     = []string{"service", "worker", "app", "contracts"}
 	levels    = []Level{Low, Medium, High, Critical}
 	// scanners belongs to the parrot, which reads it from this file.
-	known = []string{field.SchemaVersion, field.ID, field.Kind, field.Summary, field.Stack, field.Interfaces, field.Dependencies, field.Criticality, field.Context, field.Scanners}
+	known = []string{field.SchemaVersion, field.ID, field.Kind, field.Stack, field.Interfaces, field.Dependencies, field.Criticality, field.Context, field.Scanners}
 )
 
 // Option adjusts a setter.
@@ -133,7 +132,6 @@ func New(path string, spec Spec) (*Manifest, error) {
 		{field.SchemaVersion, SupportedVersion, false},
 		{field.ID, spec.ID, false},
 		{field.Kind, spec.Kind, false},
-		{field.Summary, spec.Summary, false},
 		{field.Stack, stack, false},
 		{field.Interfaces, spec.Interfaces, len(spec.Interfaces) == 0},
 		{field.Dependencies, spec.Dependencies, len(spec.Dependencies) == 0},
@@ -157,8 +155,6 @@ func checkSpec(s Spec) error {
 		return fmt.Errorf("%w: id %q must be kebab-case", ErrInvalid, s.ID)
 	case !slices.Contains(kinds, s.Kind):
 		return fmt.Errorf("%w: kind %q must be one of %s", ErrInvalid, s.Kind, strings.Join(kinds, ", "))
-	case strings.TrimSpace(s.Summary) == "":
-		return fmt.Errorf("%w: summary must not be empty", ErrInvalid)
 	}
 	if err := checkDependencies(s.Dependencies); err != nil {
 		return err
@@ -245,9 +241,6 @@ func (m *Manifest) ID() string { return m.text(field.ID) }
 // Kind is service, worker, app or contracts.
 func (m *Manifest) Kind() string { return m.text(field.Kind) }
 
-// Summary is the service's responsibility in one sentence.
-func (m *Manifest) Summary() string { return m.text(field.Summary) }
-
 // Stack lists the main languages and frameworks.
 func (m *Manifest) Stack() []string { return m.list(field.Stack) }
 
@@ -280,14 +273,6 @@ func (m *Manifest) DocsDir() (string, bool) {
 		return dir, true
 	}
 	return DefaultDocsDir, false
-}
-
-// SetSummary writes the summary.
-func (m *Manifest) SetSummary(summary string, opts ...Option) error {
-	if strings.TrimSpace(summary) == "" {
-		return fmt.Errorf("%w: summary must not be empty", ErrInvalid)
-	}
-	return m.write(field.Summary, summary, opts)
 }
 
 // SetStack writes the stack.
@@ -427,11 +412,6 @@ func (m *Manifest) validateRequired(bad func(key, msg string)) {
 		bad(field.Kind, "kind is required")
 	} else if !slices.Contains(kinds, m.Kind()) {
 		bad(field.Kind, "kind must be one of "+strings.Join(kinds, ", "))
-	}
-	if !m.doc.Has(field.Summary) {
-		bad(field.Summary, "summary is required")
-	} else if strings.TrimSpace(m.Summary()) == "" {
-		bad(field.Summary, "summary must be a non-empty string")
 	}
 	if !m.doc.Has(field.Stack) {
 		bad(field.Stack, "stack is required")
