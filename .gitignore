@@ -1,0 +1,4 @@
+coverage.out
+*.test
+/sdk-writer
+/sdk-writer.exe
