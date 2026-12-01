@@ -36,6 +36,10 @@ Quem chama aplica o resultado. O `ms-context-manager` envia `changes.Files` ao `
 
 Um `ChangeSet` é uma lista de `FileChange{Path, Op, Content, Diff}`, com `Op` igual a `create`, `update` ou `delete`, e `Empty()` para saber se não há nada a fazer.
 
+## Formato dos documentos
+
+O frontmatter dos documentos de contexto (`service`, `runbook` e `interface`), a pasta dos documentos (`context.docs_dir` no `service.yaml`) e as relações do grafo estão em [frontmatter.md](frontmatter.md).
+
 ## Garantias
 
 1. **Sem efeito colateral.** Só lê a árvore recebida e devolve dados.
@@ -121,6 +125,6 @@ Tags semânticas `vX.Y.Z`. Os serviços fixam a versão no `go.mod`. O repo é p
 ## Em aberto
 
 - **Fonte do schema.** O `contracts` é a fonte da verdade. Como ele está vazio, os schemas começam em `schema/` e se mudam para lá depois, com um teste que acuse divergência. A reconciliação com o `contracts` fica para depois.
-- **Onde ficam os documentos** no repo do cliente e **o esquema do frontmatter** (campos e relações). Em uma sessão de perguntas com a pessoa.
+- **Formato dos documentos:** definido em [frontmatter.md](frontmatter.md). Restam os pontos em aberto dele.
 - **Protocolo JSON do binário** usado pelo `desktop-app`.
 - **`pull_request.open`** do `ms-integrations` precisa aceitar `delete` além de `create` e `update`, para entregar um `ChangeSet` completo.

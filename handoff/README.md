@@ -15,13 +15,14 @@ Biblioteca de **escrita padronizada** dos arquivos que a Pitaiya mantém no repo
 - **Linguagem: Go** (confirmado em 2026-12-01).
 - **Uso local (`desktop-app`):** pelo binário `sdk-writer` (JSON de entrada e saída), empacotado no app, e pelo pacote `local` para aplicações Go.
 - **Fora do SDK:** o `.parrot` (gerado pelo `parrot`) e os resultados de scan (bucket do `ms-debt-manager`, com expiração).
+- **Formato dos documentos (decidido em 2026-12-01):** [docs/frontmatter.md](../docs/frontmatter.md). A pasta é `context.docs_dir` no `service.yaml` (padrão `docs/`, com aviso se faltar), os tipos são `service`, `runbook` e `interface`, o corpo é só humano no MVP, e as relações são um mapa por tipo (`documents`, `depends_on`, `affects`).
 - O desenho completo está em [docs/design.md](../docs/design.md).
 
 ## Pendências
 
 - Instalar o Go e criar o módulo (`build: go mod init`), depois começar pelo `manifest` e pelo `Plan`.
 - Schemas: começam em `schema/`. A reconciliação com o `contracts`, que está vazio, fica para depois.
-- Definir o esquema do frontmatter dos documentos e onde eles ficam no repo do cliente, em uma sessão de perguntas.
+- Resolver os pontos em aberto de [docs/frontmatter.md](../docs/frontmatter.md): valores de `status`, repos com mais de um serviço, nomes estáveis de alerta e ids ambíguos.
 - Definir o protocolo JSON do binário usado pelo `desktop-app`.
 - O `pull_request.open` do `ms-integrations` precisa aceitar `delete`.
 
