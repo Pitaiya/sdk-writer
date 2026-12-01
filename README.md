@@ -25,6 +25,7 @@ Um valor que o usuário declarou só muda com `manifest.Override()`; sem ele, o 
 gofmt -l .
 go vet ./...
 go test -cover ./...
+go test ./... -update   # regenera os arquivos golden; revise o diff
 ```
 
-O CI também roda `go test -race` e exige 90% de cobertura.
+O CI também roda `go test -race` e exige 90% de cobertura (sem contar o `internal/golden`, que é apoio dos testes). As amostras e as saídas esperadas ficam em `testdata/`.

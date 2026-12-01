@@ -377,3 +377,29 @@ func TestPlanContentMatchesTheGoldenFiles(t *testing.T) {
 		golden.Assert(t, "testdata/plan/"+name, string(f.Content))
 	}
 }
+
+func TestUpsertNoteCreatesADocumentWithACustomBody(t *testing.T) {
+	ws, _ := open(t, repo(t))
+
+	doc, err := ws.UpsertNote(note.Spec{ID: "custom", Type: note.ServiceDoc, Title: "Custom", Service: "payments", Body: "Text written by the caller."})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !strings.HasSuffix(string(doc.Bytes()), "---"+"\n\nText written by the caller.\n") {
+		t.Fatalf("content = %q", doc.Bytes())
+	}
+}
+
+func TestUpsertNoteNeverChangesTheTextOfAnExistingDocument(t *testing.T) {
+	ws, _ := open(t, repo(t))
+
+	_, err := ws.UpsertNote(note.Spec{ID: "payments-overview", Type: note.ServiceDoc, Service: "payments", Body: "Replacement text."})
+
+	if !errors.Is(err, note.ErrInvalid) || !strings.Contains(err.Error(), "belongs to people") {
+		t.Fatalf("UpsertNote: %v", err)
+	}
+	if plan, _ := ws.Plan(); !plan.Empty() {
+		t.Fatal("a refused update must plan nothing")
+	}
+}

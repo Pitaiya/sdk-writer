@@ -25,6 +25,8 @@ jobs:
       - name: Test with the race detector and a coverage floor
         run: |
           go test -race -coverprofile=coverage.out ./...
-          total=$(go tool cover -func=coverage.out | awk '/^total:/ {sub("%", "", $3); print $3}')
+          # internal/golden is test support and does not count
+          grep -v '/internal/golden/' coverage.out > coverage.filtered
+          total=$(go tool cover -func=coverage.filtered | awk '/^total:/ {sub("%", "", $3); print $3}')
           echo "coverage: ${total}%"
           awk -v t="$total" 'BEGIN { exit (t >= 90) ? 0 : 1 }'

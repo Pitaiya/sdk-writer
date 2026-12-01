@@ -14,3 +14,15 @@ links:
 ---
 
 # Payments
+
+## O que o serviço faz
+
+<!-- Descreva a responsabilidade de payments em poucas frases. -->
+
+## Interfaces
+
+<!-- Liste o que o serviço expõe e consome, com o nome de cada interface do service.yaml. -->
+
+## Dependências
+
+<!-- Liste o que o serviço usa e por que depende disso. -->

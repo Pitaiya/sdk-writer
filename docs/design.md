@@ -73,9 +73,12 @@ Feito e testado: `Open` (que também acha os documentos pela pasta do `service.y
 - **Edição por trechos de texto, não por nós.** Só chaves do nível de cima são editadas. O bloco de uma chave vai da linha dela até a última linha de conteúdo antes da próxima chave. Comentários e linhas em branco fora do bloco ficam intactos; dentro de um bloco reescrito os comentários se perdem, exceto o do fim de um valor de uma linha. Isso preserva mais do que reserializar com `yaml.v3`, que descartaria linhas em branco.
 - **Validação em código Go**, por campo. Os JSON Schemas embutidos (`schema/`) ficam para quando o `contracts` os tiver.
 - **`FileChange` sem `Diff` por enquanto.**
+- **Corpo dos documentos novos por modelo.** Cada tipo tem um modelo embutido (`note/templates/*.md.tmpl`, `text/template` com `embed`), em português, com seções para a pessoa preencher. `Spec.Body` o substitui. Só o corpo usa modelo: o frontmatter e o `service.yaml` saem do codificador de YAML, que cita e escapa, porque preencher YAML com texto quebra com um título com dois-pontos, aspas ou quebra de linha (há teste para isso). O texto de um documento existente nunca muda, e `Spec.Body` é recusado nele.
+- **Testes com arquivos.** Exemplos e saídas esperadas ficam em `testdata/` (golden, regenerados com `go test -update`, LF garantido por `.gitattributes`). Só entradas malformadas pequenas ficam no código, porque são o ponto do teste.
+- **Nomes de campo** num lugar só, `internal/field`.
 - **Quem muda um valor do usuário** passa `manifest.Override()`; sem ele, `ErrHumanOwned`.
 
-Falta: `RemoveNote`, mover os documentos quando `docs_dir` muda, `Migrate`, o pacote `local`, o binário `cmd/sdk-writer` e as árvores golden.
+Falta: `RemoveNote`, mover os documentos quando `docs_dir` muda, `Migrate`, o pacote `local` e o binário `cmd/sdk-writer`.
 
 ## Uso em aplicação local (desktop-app)
 
@@ -117,7 +120,10 @@ sdk-writer/
   schema/                JSON Schemas embutidos (go:embed) e Migrate            (falta)
   local/                 abrir e aplicar numa pasta local (os.DirFS)            (falta)
   cmd/sdk-writer/        binário com plan, apply e validate (JSON)              (falta)
-  testdata/              árvores de entrada e saída esperada (golden)           (falta)
+  internal/field/        nomes dos campos do service.yaml e do frontmatter     (feito)
+  internal/golden/       apoio dos testes: amostras, árvores e arquivos golden  (feito)
+  note/templates/        modelos do corpo dos documentos novos                  (feito)
+  testdata/              árvores de entrada e saída esperada (golden)           (feito)
   docs/design.md         este documento
   handoff/README.md      escopo, decisões e pendências
 ```

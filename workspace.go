@@ -158,7 +158,8 @@ func (w *Workspace) Note(id string) *note.Document { return w.notes[id] }
 //
 // A new document is refused when it would be invalid, including when its service
 // is not the one in service.yaml or its interface is not declared there. On an
-// existing document the id, type, service and interface cannot change; the other
+// existing document the id, type, service and interface cannot change, and neither
+// can the text (Spec.Body is refused); the other
 // fields follow the ownership rule (missing fields are filled in, a different
 // value needs owner.Override) and links are added. The change is all or nothing.
 func (w *Workspace) UpsertNote(spec note.Spec, opts ...owner.Option) (*note.Document, error) {
@@ -190,6 +191,8 @@ func (w *Workspace) updateNote(doc *note.Document, spec note.Spec, opts []owner.
 		return nil, fmt.Errorf("%w: the type of %q cannot change", note.ErrInvalid, doc.ID())
 	case spec.Service != doc.Service():
 		return nil, fmt.Errorf("%w: the service of %q cannot change", note.ErrInvalid, doc.ID())
+	case spec.Body != "":
+		return nil, fmt.Errorf("%w: the text of %q belongs to people and is not changed", note.ErrInvalid, doc.ID())
 	case spec.Interface != "" && spec.Interface != doc.InterfaceName(),
 		spec.Direction != "" && spec.Direction != doc.Direction():
 		return nil, fmt.Errorf("%w: the interface of %q cannot change", note.ErrInvalid, doc.ID())

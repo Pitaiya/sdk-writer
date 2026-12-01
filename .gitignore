@@ -2,3 +2,4 @@ coverage.out
 *.test
 /sdk-writer
 /sdk-writer.exe
+coverage.filtered

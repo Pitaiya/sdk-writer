@@ -20,7 +20,7 @@ Biblioteca de **escrita padronizada** dos arquivos que a Pitaiya mantém no repo
 
 ## Pendências
 
-- Próximos passos: `RemoveNote`, mover os documentos quando `docs_dir` muda, `Migrate`, pacote `local`, binário `cmd/sdk-writer` com o protocolo JSON, e as árvores golden.
+- Próximos passos: `RemoveNote`, mover os documentos quando `docs_dir` muda, `Migrate`, pacote `local` e o binário `cmd/sdk-writer` com o protocolo JSON.
 - Schemas: começam em `schema/`. A reconciliação com o `contracts`, que está vazio, fica para depois.
 - Resolver os pontos em aberto de [docs/frontmatter.md](../docs/frontmatter.md): valores de `status`, repos com mais de um serviço, nomes estáveis de alerta e ids ambíguos.
 - Definir o protocolo JSON do binário usado pelo `desktop-app`.

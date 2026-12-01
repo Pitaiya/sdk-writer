@@ -10,3 +10,23 @@ status: draft
 ---
 
 # Runbook
+
+## Alertas atendidos
+
+- `high-error-rate`
+
+## Sintomas
+
+<!-- O que quem está de plantão vê quando isso acontece. -->
+
+## Diagnóstico
+
+<!-- Onde olhar primeiro e como confirmar a causa. -->
+
+## Mitigação
+
+<!-- Passos para reduzir o impacto, em ordem. -->
+
+## Escalonamento
+
+<!-- A quem acionar se a mitigação não resolver. -->

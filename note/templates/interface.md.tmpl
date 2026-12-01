@@ -1,0 +1,15 @@
+# {{.Title}}
+
+## Visão geral
+
+Interface `{{.Interface}}` do serviço {{.Service}}, que ele {{if eq .Direction "exposes"}}expõe{{else}}consome{{end}}.
+{{if .SpecPath}}
+A especificação está em `{{.SpecPath}}`.
+{{end}}
+## Contrato
+
+<!-- Descreva operações, formatos e garantias. A fonte da verdade é a especificação. -->
+
+## Erros e limites
+
+<!-- Códigos de erro, limites de taxa e comportamento em caso de falha. -->

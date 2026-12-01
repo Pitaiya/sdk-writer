@@ -96,6 +96,9 @@ type Spec struct {
 	Interface string
 	Direction Direction
 	SpecPath  string
+	// Body is the text of a new document. When empty, the template of the type is
+	// used. It is not allowed on an existing document, whose text belongs to people.
+	Body string
 }
 
 // Document is one context document held in memory.
@@ -137,7 +140,7 @@ func Parse(path string, src []byte) (*Document, error) {
 }
 
 // New builds a document from spec, with the frontmatter keys in a fixed order
-// and a title heading as the body.
+// and a body from spec.Body or from the template of its type.
 func New(path string, spec Spec) (*Document, error) {
 	if err := checkSpec(spec); err != nil {
 		return nil, err
@@ -173,10 +176,11 @@ func New(path string, spec Spec) (*Document, error) {
 			return nil, err
 		}
 	}
-	return &Document{
-		path: path, head: "---\n", fm: fm,
-		tail: "---\n\n# " + spec.Title + "\n", modified: true,
-	}, nil
+	body, err := renderBody(spec)
+	if err != nil {
+		return nil, err
+	}
+	return &Document{path: path, head: "---\n", fm: fm, tail: "---\n" + body, modified: true}, nil
 }
 
 func checkSpec(s Spec) error {
@@ -195,6 +199,9 @@ func checkSpec(s Spec) error {
 	}
 	if err := checkLinks(s.Links); err != nil {
 		return err
+	}
+	if slices.ContainsFunc(s.Alerts, func(a string) bool { return strings.ContainsAny(a, "\r\n") }) || strings.ContainsAny(s.Interface, "\r\n") {
+		return fmt.Errorf("%w: alert names and the interface name must be single lines", ErrInvalid)
 	}
 	switch s.Type {
 	case Runbook:
