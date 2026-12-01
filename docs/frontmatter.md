@@ -70,7 +70,8 @@ No MVP o texto é **só humano**. O SDK mexe apenas no frontmatter e nunca alter
 ## Regras de escrita e validação
 
 - **Campo desconhecido:** é preservado e gera aviso. Um erro de digitação, como `tag` no lugar de `tags`, aparece sem apagar o que o usuário escreveu.
-- **Dono dos campos:** na v1 todos os campos são do usuário. A automação pode **criar** um documento e preencher o que falta, mas não troca um valor existente. Uma edição do próprio usuário (o `desktop-app`, a web) passa `Override`.
+- **Dono dos campos:** na v1 todos os campos são do usuário. A automação pode **criar** um documento e preencher o que falta, mas não troca um valor existente. Uma edição do próprio usuário (o `desktop-app`, a web) passa `Override`. Uma exceção: os `links` só crescem, então acrescentar um alvo não exige `Override`; tirar ou trocar exige.
+- **Imutáveis:** `id`, `type`, `service` e, num documento de interface, `interface` e `direction` não mudam em um documento existente.
 - **Validação ao escrever:** o SDK recusa só o que a própria mudança invalida. Problemas que já existiam viram avisos e não bloqueiam as demais mudanças.
 - **Ordem das chaves:** na criação, `schema_version`, `id`, `type`, `title`, `service`, os campos do tipo, `status`, `tags`, `owners`, `links`. Em edição, a ordem existente é mantida.
 

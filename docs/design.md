@@ -57,8 +57,10 @@ O frontmatter dos documentos de contexto (`service`, `runbook` e `interface`), a
 | `Open(fsys)` | Lê o `service.yaml` e os documentos da árvore e devolve um `Workspace` e os diagnósticos. Um `service.yaml` ausente não é erro. |
 | `Manifest()` | Acesso ao `service.yaml`: leitores (`ID`, `Kind`, `Summary`, `Stack`, `Interfaces`, `Dependencies`, `Criticality`, `DocsDir`) e `Set*` tipados (`SetSummary`, `SetStack`, `SetDependencies`, `SetCriticality`, `SetDocsDir`). |
 | `CreateManifest(spec)` | Cria um `service.yaml` novo, com as chaves numa ordem fixa. |
-| `UpsertNote(spec)` e `RemoveNote(id)` | Cria, atualiza ou remove um documento. Só toca o frontmatter e os blocos gerenciados. |
-| `Link(from, to, relation)` | Registra uma relação entre documentos ou serviços no frontmatter. |
+| `UpsertNote(spec)` | Cria um documento em `<docs_dir>/<id>.md` ou aplica os campos do `spec` a um existente (regra de dono; links só crescem; tudo ou nada). Recusa um documento novo que seria inválido, inclusive com `service` diferente do `service.yaml` ou interface não declarada nele. Só toca o frontmatter. |
+| `Note(id)` e `Notes()` | Consultam os documentos encontrados na pasta. |
+| `RemoveNote(id)` | Remove um documento. *(falta)* |
+| `Document.AddLink(relação, alvo)` | Acrescenta um alvo a uma relação. Links só crescem, então não precisa de `Override`. |
 | `Validate()` | Confere os arquivos contra o schema da versão deles. |
 | `Plan()` | Devolve o `ChangeSet`. |
 | `Migrate(path, version)` | Sobe um arquivo para outra versão do schema. |
@@ -66,14 +68,14 @@ O frontmatter dos documentos de contexto (`service`, `runbook` e `interface`), a
 
 ## Estado da implementação
 
-Feito e testado: `Open`, `Manifest()` com leitores e setters, `CreateManifest`, `Validate`, `Plan`, o `ChangeSet` com `ApplyDir` (que usa `os.Root`, então não sai da pasta nem por link simbólico) e o editor de YAML por trechos.
+Feito e testado: `Open` (que também acha os documentos pela pasta do `service.yaml`), `Manifest()` com leitores e setters, `CreateManifest`, o pacote `note` (leitura, edição do frontmatter, criação, validação) com `UpsertNote` e as checagens cruzadas, `Validate`, `Plan`, o `ChangeSet` com `ApplyDir` (que usa `os.Root`, então não sai da pasta nem por link simbólico), o editor de YAML por trechos e o pacote `owner` com a regra de dono.
 
 - **Edição por trechos de texto, não por nós.** Só chaves do nível de cima são editadas. O bloco de uma chave vai da linha dela até a última linha de conteúdo antes da próxima chave. Comentários e linhas em branco fora do bloco ficam intactos; dentro de um bloco reescrito os comentários se perdem, exceto o do fim de um valor de uma linha. Isso preserva mais do que reserializar com `yaml.v3`, que descartaria linhas em branco.
 - **Validação em código Go**, por campo. Os JSON Schemas embutidos (`schema/`) ficam para quando o `contracts` os tiver.
 - **`FileChange` sem `Diff` por enquanto.**
 - **Quem muda um valor do usuário** passa `manifest.Override()`; sem ele, `ErrHumanOwned`.
 
-Falta: o pacote `note` (documentos, `UpsertNote`, `Link`), `Migrate`, o pacote `local`, o binário `cmd/sdk-writer` e as árvores golden.
+Falta: `RemoveNote`, mover os documentos quando `docs_dir` muda, `Migrate`, o pacote `local`, o binário `cmd/sdk-writer` e as árvores golden.
 
 ## Uso em aplicação local (desktop-app)
 
@@ -110,11 +112,11 @@ sdk-writer/
   changeset/             ChangeSet, FileChange, ApplyDir                       (feito)
   diagnostic/            Diagnostic e Severity                                  (feito)
   internal/yamlx/        edição de YAML por trechos de texto                    (feito)
-  note/                  documento Markdown com frontmatter, blocos gerenciados (falta)
+  note/                  documento Markdown com frontmatter: ler, editar, criar (feito)
+  owner/                 regra de dono compartilhada: Override e ErrHumanOwned  (feito)
   schema/                JSON Schemas embutidos (go:embed) e Migrate            (falta)
   local/                 abrir e aplicar numa pasta local (os.DirFS)            (falta)
   cmd/sdk-writer/        binário com plan, apply e validate (JSON)              (falta)
-  internal/mdx/          separar e juntar frontmatter, achar blocos gerenciados (falta)
   testdata/              árvores de entrada e saída esperada (golden)           (falta)
   docs/design.md         este documento
   handoff/README.md      escopo, decisões e pendências

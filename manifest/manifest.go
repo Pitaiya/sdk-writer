@@ -24,6 +24,7 @@ import (
 
 	"github.com/Pitaiya/sdk-writer/diagnostic"
 	"github.com/Pitaiya/sdk-writer/internal/yamlx"
+	"github.com/Pitaiya/sdk-writer/owner"
 )
 
 // SupportedVersion is the newest schema_version this library writes.
@@ -35,7 +36,7 @@ const DefaultDocsDir = "docs"
 var (
 	// ErrHumanOwned is returned when a change would replace a value the user
 	// declared. Pass Override when the user asked for the change.
-	ErrHumanOwned = errors.New("field is declared by the user")
+	ErrHumanOwned = owner.ErrHumanOwned
 	// ErrUnsupportedVersion is returned when changing a file written for a
 	// newer schema_version than this library knows.
 	ErrUnsupportedVersion = errors.New("unsupported schema_version")
@@ -80,13 +81,11 @@ var (
 )
 
 // Option adjusts a setter.
-type Option func(*options)
-
-type options struct{ override bool }
+type Option = owner.Option
 
 // Override lets a setter replace a value the user declared. Use it only for a
 // change the user asked for.
-func Override() Option { return func(o *options) { o.override = true } }
+func Override() Option { return owner.Override() }
 
 // Manifest is a service.yaml held in memory.
 type Manifest struct {
@@ -338,8 +337,8 @@ func (m *Manifest) SetDocsDir(dir string, opts ...Option) error {
 		if current == dir {
 			return nil
 		}
-		if !overrides(opts) {
-			return fmt.Errorf("%w: context.docs_dir", ErrHumanOwned)
+		if !owner.Overrides(opts) {
+			return owner.Refuse("context.docs_dir")
 		}
 	}
 	ctx["docs_dir"] = dir
@@ -353,14 +352,6 @@ func (m *Manifest) guard() error {
 	return nil
 }
 
-func overrides(opts []Option) bool {
-	var o options
-	for _, opt := range opts {
-		opt(&o)
-	}
-	return o.override
-}
-
 // write applies the ownership rule to a whole top-level field.
 func (m *Manifest) write(key string, value any, opts []Option) error {
 	if err := m.guard(); err != nil {
@@ -370,8 +361,8 @@ func (m *Manifest) write(key string, value any, opts []Option) error {
 		if m.doc.Same(key, value) {
 			return nil
 		}
-		if !overrides(opts) {
-			return fmt.Errorf("%w: %s", ErrHumanOwned, key)
+		if !owner.Overrides(opts) {
+			return owner.Refuse(key)
 		}
 	}
 	return m.set(key, value)

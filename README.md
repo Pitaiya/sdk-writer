@@ -6,13 +6,14 @@ Veja o [desenho](docs/design.md), o [formato dos documentos](docs/frontmatter.md
 
 ## Estado
 
-Em Go. Já funcionam a leitura, a edição e a criação do `service.yaml`, preservando comentários e linhas em branco, e o `ChangeSet`. Faltam os documentos de contexto, o binário para o `desktop-app` e as migrações. Veja o estado no [desenho](docs/design.md).
+Em Go. Já funcionam a leitura, a edição e a criação do `service.yaml` e dos documentos de contexto, preservando comentários, linhas em branco e o texto dos documentos, e o `ChangeSet`. Faltam o binário para o `desktop-app`, as migrações e remover ou mover documentos. Veja o estado no [desenho](docs/design.md).
 
 ## Uso
 
 ```go
 ws, diags, err := sdkwriter.Open(fsys) // fsys é um fs.FS com a árvore do repo
 ws.Manifest().SetCriticality(manifest.High)
+ws.UpsertNote(note.Spec{ID: "payments-overview", Type: note.ServiceDoc, Title: "Payments", Service: "payments"})
 changes, err := ws.Plan() // o serviço aplica
 ```
 
