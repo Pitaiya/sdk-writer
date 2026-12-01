@@ -7,28 +7,11 @@ import (
 	"testing"
 
 	"github.com/Pitaiya/sdk-writer/diagnostic"
+	"github.com/Pitaiya/sdk-writer/internal/golden"
 	"github.com/Pitaiya/sdk-writer/owner"
 )
 
-const runbook = `---
-# Maintained by the payments team.
-schema_version: 1
-id: high-error-rate-runbook
-type: runbook
-title: High error rate
-service: payments
-alerts: [high-error-rate]
-
-owners:
-  - "@payments-team"
----
-
-# High error rate
-
-Check the dashboard first.
-
-<!-- a comment in the body -->
-`
+var runbook = golden.MustRead("testdata/runbook.md")
 
 func parse(t *testing.T, src string) *Document {
 	t.Helper()
@@ -345,32 +328,18 @@ func TestUnknownFieldsAreKeptAndReportedAsWarnings(t *testing.T) {
 	}
 }
 
-func TestNewWritesEachTypeInAFixedOrder(t *testing.T) {
-	cases := map[string]struct {
-		spec Spec
-		want string
-	}{
-		"service": {
-			Spec{ID: "payments-overview", Type: ServiceDoc, Title: "Payments", Service: "payments", Tags: []string{"core"}, Owners: []string{"@team"}, Links: map[string][]string{"depends_on": {"db"}}},
-			"---\nschema_version: 1\nid: payments-overview\ntype: service\ntitle: Payments\nservice: payments\ntags:\n  - core\nowners:\n  - '@team'\nlinks:\n  depends_on:\n    - db\n---\n\n# Payments\n",
-		},
-		"runbook": {
-			Spec{ID: "rb", Type: Runbook, Title: "Runbook", Service: "payments", Alerts: []string{"high-error-rate"}, Status: Draft},
-			"---\nschema_version: 1\nid: rb\ntype: runbook\ntitle: Runbook\nservice: payments\nalerts:\n  - high-error-rate\nstatus: draft\n---\n\n# Runbook\n",
-		},
-		"interface": {
-			Spec{ID: "api", Type: InterfaceDoc, Title: "API", Service: "payments", Interface: "http-api", Direction: Exposes, SpecPath: "api/openapi.yaml"},
-			"---\nschema_version: 1\nid: api\ntype: interface\ntitle: API\nservice: payments\ninterface: http-api\ndirection: exposes\nspec: api/openapi.yaml\n---\n\n# API\n",
-		},
+func TestNewWritesEachType(t *testing.T) {
+	specs := map[string]Spec{
+		"service":   {ID: "payments-overview", Type: ServiceDoc, Title: "Payments", Service: "payments", Tags: []string{"core"}, Owners: []string{"@team"}, Links: map[string][]string{"depends_on": {"db"}}},
+		"runbook":   {ID: "rb", Type: Runbook, Title: "Runbook", Service: "payments", Alerts: []string{"high-error-rate"}, Status: Draft},
+		"interface": {ID: "api", Type: InterfaceDoc, Title: "API", Service: "payments", Interface: "http-api", Direction: Exposes, SpecPath: "api/openapi.yaml"},
 	}
-	for name, c := range cases {
-		d, err := New("docs/"+c.spec.ID+".md", c.spec)
+	for name, spec := range specs {
+		d, err := New("docs/"+spec.ID+".md", spec)
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
-		if got := string(d.Bytes()); got != c.want {
-			t.Fatalf("%s:\ngot:\n%q\nwant:\n%q", name, got, c.want)
-		}
+		golden.Assert(t, "testdata/new-"+name+".golden.md", string(d.Bytes()))
 		if !d.Modified() {
 			t.Fatalf("%s: a new document counts as modified", name)
 		}

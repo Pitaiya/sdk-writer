@@ -1,0 +1,13 @@
+# Payments service manifest.
+schema_version: 1
+id: payments # do not rename
+kind: service
+summary: Handles payments.
+
+stack:
+  - go
+interfaces:
+  - name: http-api
+    protocol: http
+dependencies:
+  - db

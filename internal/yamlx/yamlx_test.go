@@ -2,26 +2,12 @@ package yamlx
 
 import (
 	"errors"
+	"github.com/Pitaiya/sdk-writer/internal/golden"
 	"strings"
 	"testing"
 )
 
-const sample = `# Service manifest, edited by hand.
-schema_version: 1
-
-id: payments # stable id
-kind: service
-
-# What it does.
-summary: Handles payments.
-stack:
-  - go
-  # the rest is optional
-  - postgres
-
-dependencies:
-  - db
-`
+var sample = golden.MustRead("testdata/service.yaml")
 
 func mustParse(t *testing.T, src string) *Doc {
 	t.Helper()

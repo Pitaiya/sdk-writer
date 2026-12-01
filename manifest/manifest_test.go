@@ -7,22 +7,10 @@ import (
 	"testing"
 
 	"github.com/Pitaiya/sdk-writer/diagnostic"
+	"github.com/Pitaiya/sdk-writer/internal/golden"
 )
 
-const sample = `# Payments service manifest.
-schema_version: 1
-id: payments # do not rename
-kind: service
-summary: Handles payments.
-
-stack:
-  - go
-interfaces:
-  - name: http-api
-    protocol: http
-dependencies:
-  - db
-`
+var sample = golden.MustRead("testdata/payments.yaml")
 
 func parse(t *testing.T, src string) *Manifest {
 	t.Helper()
@@ -82,10 +70,7 @@ func TestSettersFillInWhatIsMissingAndKeepTheRest(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	want := sample + "criticality: high\ncontext:\n  docs_dir: documentation\n"
-	if got := string(m.Bytes()); got != want {
-		t.Fatalf("got:\n%s\nwant:\n%s", got, want)
-	}
+	golden.Assert(t, "testdata/setters-fill-in.golden", string(m.Bytes()))
 	if !m.Modified() {
 		t.Fatal("Modified must be true")
 	}
@@ -321,24 +306,7 @@ func TestNewWritesTheKeysInAFixedOrder(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	want := `schema_version: 1
-id: payments
-kind: service
-summary: Handles payments.
-stack:
-  - go
-interfaces:
-  - name: http-api
-    protocol: http
-dependencies:
-  - db
-criticality: high
-context:
-  docs_dir: docs
-`
-	if got := string(m.Bytes()); got != want {
-		t.Fatalf("got:\n%s\nwant:\n%s", got, want)
-	}
+	golden.Assert(t, "testdata/new-full.golden", string(m.Bytes()))
 	if !m.Modified() {
 		t.Fatal("a new manifest counts as modified")
 	}
@@ -353,10 +321,7 @@ func TestNewOmitsTheOptionalFieldsAndWritesAnEmptyStack(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	want := "schema_version: 1\nid: worker-a\nkind: worker\nsummary: Does work.\nstack: []\n"
-	if got := string(m.Bytes()); got != want {
-		t.Fatalf("got %q", got)
-	}
+	golden.Assert(t, "testdata/new-minimal.golden", string(m.Bytes()))
 }
 
 func TestNewIsDeterministic(t *testing.T) {

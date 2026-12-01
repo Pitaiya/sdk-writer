@@ -1,0 +1,5 @@
+schema_version: 1
+id: worker-a
+kind: worker
+summary: Does work.
+stack: []

@@ -1,0 +1,9 @@
+# Payments service manifest.
+schema_version: 1
+id: payments
+kind: service
+summary: Handles payments.
+stack:
+  - go
+context:
+  docs_dir: docs

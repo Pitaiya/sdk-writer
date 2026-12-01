@@ -12,47 +12,17 @@ import (
 	sdkwriter "github.com/Pitaiya/sdk-writer"
 	"github.com/Pitaiya/sdk-writer/changeset"
 	"github.com/Pitaiya/sdk-writer/diagnostic"
+	"github.com/Pitaiya/sdk-writer/internal/golden"
 	"github.com/Pitaiya/sdk-writer/manifest"
 	"github.com/Pitaiya/sdk-writer/note"
 	"github.com/Pitaiya/sdk-writer/owner"
 )
 
-const manifestWithInterface = `schema_version: 1
-id: payments
-kind: service
-summary: Handles payments.
-stack:
-  - go
-interfaces:
-  - name: http-api
-    protocol: http
-context:
-  docs_dir: docs
-`
+var manifestWithInterface = golden.MustRead("testdata/repo/service.yaml")
 
-const overview = `---
-schema_version: 1
-id: payments-overview
-type: service
-title: Payments
-service: payments
----
+var overview = golden.MustRead("testdata/repo/docs/overview.md")
 
-# Payments
-
-Written by the team.
-`
-
-func repo() fstest.MapFS {
-	return tree(map[string]string{
-		"service.yaml":          manifestWithInterface,
-		"docs/overview.md":      overview,
-		"docs/plain.md":         "# Plain documentation\n",
-		"docs/guides/how-to.md": "---\ntitle: Not ours\n---\nbody\n",
-		"docs/notes.txt":        "ignored",
-		"api/openapi.yaml":      "openapi: 3.0.0\n",
-	})
-}
+func repo(t *testing.T) fstest.MapFS { return golden.Tree(t, "testdata/repo") }
 
 func errorMessages(list []diagnostic.Diagnostic) []string {
 	var out []string
@@ -69,7 +39,7 @@ func contains(list []string, part string) bool {
 }
 
 func TestOpenFindsOnlyTheContextDocuments(t *testing.T) {
-	ws, diags := open(t, repo())
+	ws, diags := open(t, repo(t))
 
 	notes := ws.Notes()
 	if len(notes) != 1 || notes[0].ID() != "payments-overview" || notes[0].Path() != "docs/overview.md" {
@@ -117,7 +87,7 @@ func TestWithoutADocsDirTheDefaultFolderIsUsedAndTheUserIsWarned(t *testing.T) {
 }
 
 func TestOpenReportsBrokenFrontmatterAsAWarningAndKeepsGoing(t *testing.T) {
-	fsys := repo()
+	fsys := repo(t)
 	fsys["docs/broken.md"] = &fstest.MapFile{Data: []byte("---\nid: [oops\n---\n")}
 	fsys["docs/unclosed.md"] = &fstest.MapFile{Data: []byte("---\nid: a\n")}
 
@@ -138,7 +108,7 @@ func TestOpenReportsBrokenFrontmatterAsAWarningAndKeepsGoing(t *testing.T) {
 }
 
 func TestOpenReportsADuplicateDocumentId(t *testing.T) {
-	fsys := repo()
+	fsys := repo(t)
 	fsys["docs/copy.md"] = &fstest.MapFile{Data: []byte(overview)}
 
 	ws, diags := open(t, fsys)
@@ -152,7 +122,7 @@ func TestOpenReportsADuplicateDocumentId(t *testing.T) {
 }
 
 func TestValidateChecksADocumentAgainstTheManifest(t *testing.T) {
-	fsys := repo()
+	fsys := repo(t)
 	fsys["docs/other.md"] = &fstest.MapFile{Data: []byte(strings.NewReplacer("payments-overview", "other", "service: payments", "service: billing").Replace(overview))}
 	fsys["docs/api.md"] = &fstest.MapFile{Data: []byte("---\nschema_version: 1\nid: api\ntype: interface\ntitle: API\nservice: payments\ninterface: grpc-api\ndirection: exposes\nspec: api/missing.yaml\n---\n")}
 
@@ -172,7 +142,7 @@ func TestValidateChecksADocumentAgainstTheManifest(t *testing.T) {
 }
 
 func TestUpsertNoteCreatesADocumentInTheDocsFolder(t *testing.T) {
-	ws, _ := open(t, repo())
+	ws, _ := open(t, repo(t))
 
 	doc, err := ws.UpsertNote(note.Spec{
 		ID: "payments-http-api", Type: note.InterfaceDoc, Title: "API HTTP", Service: "payments",
@@ -195,7 +165,7 @@ func TestUpsertNoteCreatesADocumentInTheDocsFolder(t *testing.T) {
 }
 
 func TestUpsertNoteRefusesWhatWouldBeInvalid(t *testing.T) {
-	ws, _ := open(t, repo())
+	ws, _ := open(t, repo(t))
 
 	for name, spec := range map[string]note.Spec{
 		"other service":     {ID: "a", Type: note.ServiceDoc, Title: "A", Service: "billing"},
@@ -216,7 +186,7 @@ func TestUpsertNoteRefusesWhatWouldBeInvalid(t *testing.T) {
 }
 
 func TestUpsertNoteRefusesToTakeAPathThatIsNotOurs(t *testing.T) {
-	fsys := repo()
+	fsys := repo(t)
 	fsys["docs/taken.md"] = &fstest.MapFile{Data: []byte("# Somebody's docs\n")}
 	ws, _ := open(t, fsys)
 
@@ -228,7 +198,7 @@ func TestUpsertNoteRefusesToTakeAPathThatIsNotOurs(t *testing.T) {
 }
 
 func TestUpsertNoteOnAnExistingDocumentAppliesTheOwnershipRule(t *testing.T) {
-	ws, _ := open(t, repo())
+	ws, _ := open(t, repo(t))
 	spec := note.Spec{ID: "payments-overview", Type: note.ServiceDoc, Title: "Payments", Service: "payments", Tags: []string{"core"}, Links: map[string][]string{"depends_on": {"db"}, "affects": {"checkout"}}}
 
 	doc, err := ws.UpsertNote(spec)
@@ -261,7 +231,7 @@ func TestUpsertNoteOnAnExistingDocumentAppliesTheOwnershipRule(t *testing.T) {
 }
 
 func TestUpsertNoteUpdateIsAllOrNothing(t *testing.T) {
-	ws, _ := open(t, repo())
+	ws, _ := open(t, repo(t))
 
 	_, err := ws.UpsertNote(note.Spec{
 		ID: "payments-overview", Type: note.ServiceDoc, Service: "payments",
@@ -278,7 +248,7 @@ func TestUpsertNoteUpdateIsAllOrNothing(t *testing.T) {
 }
 
 func TestUpsertNoteCannotChangeTheIdentityOfADocument(t *testing.T) {
-	ws, _ := open(t, repo())
+	ws, _ := open(t, repo(t))
 	base := note.Spec{ID: "payments-overview", Type: note.ServiceDoc, Service: "payments"}
 
 	for name, mutate := range map[string]func(*note.Spec){
@@ -296,7 +266,7 @@ func TestUpsertNoteCannotChangeTheIdentityOfADocument(t *testing.T) {
 }
 
 func TestPlanListsEveryChangedFileSortedByPath(t *testing.T) {
-	ws, _ := open(t, repo())
+	ws, _ := open(t, repo(t))
 	_ = ws.Manifest().SetCriticality(manifest.High)
 	_, _ = ws.UpsertNote(note.Spec{ID: "zeta", Type: note.ServiceDoc, Title: "Z", Service: "payments"})
 	_, _ = ws.UpsertNote(note.Spec{ID: "payments-overview", Type: note.ServiceDoc, Service: "payments", Tags: []string{"core"}})
@@ -316,7 +286,7 @@ func TestPlanListsEveryChangedFileSortedByPath(t *testing.T) {
 }
 
 func TestPlanningTheSameDocumentsAgainIsEmpty(t *testing.T) {
-	fsys := repo()
+	fsys := repo(t)
 	ws, _ := open(t, fsys)
 	spec := note.Spec{ID: "payments-overview", Type: note.ServiceDoc, Service: "payments", Tags: []string{"core"}, Links: map[string][]string{"affects": {"checkout"}}}
 	_, _ = ws.UpsertNote(spec)
@@ -370,5 +340,40 @@ func TestADocumentWorksWithoutAManifest(t *testing.T) {
 	}
 	if _, err := ws.UpsertNote(note.Spec{ID: "new-doc", Type: note.ServiceDoc, Title: "New", Service: "anything"}); err != nil {
 		t.Fatalf("with no service.yaml there is nothing to cross-check: %v", err)
+	}
+}
+
+func TestPlanContentMatchesTheGoldenFiles(t *testing.T) {
+	ws, _ := open(t, repo(t))
+	if err := ws.Manifest().SetCriticality(manifest.High); err != nil {
+		t.Fatal(err)
+	}
+	_, err := ws.UpsertNote(note.Spec{
+		ID: "payments-http-api", Type: note.InterfaceDoc, Title: "API HTTP", Service: "payments",
+		Interface: "http-api", Direction: note.Exposes, SpecPath: "api/openapi.yaml",
+		Owners: []string{"@payments-team"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = ws.UpsertNote(note.Spec{
+		ID: "payments-overview", Type: note.ServiceDoc, Service: "payments",
+		Tags: []string{"core"}, Links: map[string][]string{"depends_on": {"db"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	plan, err := ws.Plan()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(plan.Files) != 3 {
+		t.Fatalf("Plan = %v", plan)
+	}
+	for _, f := range plan.Files {
+		name := strings.ReplaceAll(f.Path, "/", "__") + "." + string(f.Op) + ".golden"
+		golden.Assert(t, "testdata/plan/"+name, string(f.Content))
 	}
 }

@@ -11,19 +11,11 @@ import (
 	sdkwriter "github.com/Pitaiya/sdk-writer"
 	"github.com/Pitaiya/sdk-writer/changeset"
 	"github.com/Pitaiya/sdk-writer/diagnostic"
+	"github.com/Pitaiya/sdk-writer/internal/golden"
 	"github.com/Pitaiya/sdk-writer/manifest"
 )
 
-const sample = `# Payments service manifest.
-schema_version: 1
-id: payments
-kind: service
-summary: Handles payments.
-stack:
-  - go
-context:
-  docs_dir: docs
-`
+var sample = golden.MustRead("testdata/payments-service.yaml")
 
 func tree(files map[string]string) fstest.MapFS {
 	fsys := fstest.MapFS{}

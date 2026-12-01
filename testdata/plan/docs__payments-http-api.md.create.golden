@@ -1,0 +1,14 @@
+---
+schema_version: 1
+id: payments-http-api
+type: interface
+title: API HTTP
+service: payments
+interface: http-api
+direction: exposes
+spec: api/openapi.yaml
+owners:
+  - '@payments-team'
+---
+
+# API HTTP
