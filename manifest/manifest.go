@@ -23,6 +23,7 @@ import (
 	"strings"
 
 	"github.com/Pitaiya/sdk-writer/diagnostic"
+	"github.com/Pitaiya/sdk-writer/internal/field"
 	"github.com/Pitaiya/sdk-writer/internal/yamlx"
 	"github.com/Pitaiya/sdk-writer/owner"
 )
@@ -77,7 +78,7 @@ var (
 	kinds     = []string{"service", "worker", "app", "contracts"}
 	levels    = []Level{Low, Medium, High, Critical}
 	// scanners belongs to the parrot, which reads it from this file.
-	known = []string{"schema_version", "id", "kind", "summary", "stack", "interfaces", "dependencies", "criticality", "context", "scanners"}
+	known = []string{field.SchemaVersion, field.ID, field.Kind, field.Summary, field.Stack, field.Interfaces, field.Dependencies, field.Criticality, field.Context, field.Scanners}
 )
 
 // Option adjusts a setter.
@@ -129,15 +130,15 @@ func New(path string, spec Spec) (*Manifest, error) {
 		value any
 		skip  bool
 	}{
-		{"schema_version", SupportedVersion, false},
-		{"id", spec.ID, false},
-		{"kind", spec.Kind, false},
-		{"summary", spec.Summary, false},
-		{"stack", stack, false},
-		{"interfaces", spec.Interfaces, len(spec.Interfaces) == 0},
-		{"dependencies", spec.Dependencies, len(spec.Dependencies) == 0},
-		{"criticality", string(spec.Criticality), spec.Criticality == ""},
-		{"context", map[string]any{"docs_dir": spec.DocsDir}, spec.DocsDir == ""},
+		{field.SchemaVersion, SupportedVersion, false},
+		{field.ID, spec.ID, false},
+		{field.Kind, spec.Kind, false},
+		{field.Summary, spec.Summary, false},
+		{field.Stack, stack, false},
+		{field.Interfaces, spec.Interfaces, len(spec.Interfaces) == 0},
+		{field.Dependencies, spec.Dependencies, len(spec.Dependencies) == 0},
+		{field.Criticality, string(spec.Criticality), spec.Criticality == ""},
+		{field.Context, map[string]any{field.DocsDir: spec.DocsDir}, spec.DocsDir == ""},
 	}
 	for _, f := range fields {
 		if f.skip {
@@ -232,39 +233,39 @@ func (m *Manifest) list(key string) []string {
 
 func (m *Manifest) schemaVersion() (int, bool) {
 	var v int
-	if !m.doc.Has("schema_version") || m.doc.Decode("schema_version", &v) != nil {
+	if !m.doc.Has(field.SchemaVersion) || m.doc.Decode(field.SchemaVersion, &v) != nil {
 		return 0, false
 	}
 	return v, true
 }
 
 // ID is the service id.
-func (m *Manifest) ID() string { return m.text("id") }
+func (m *Manifest) ID() string { return m.text(field.ID) }
 
 // Kind is service, worker, app or contracts.
-func (m *Manifest) Kind() string { return m.text("kind") }
+func (m *Manifest) Kind() string { return m.text(field.Kind) }
 
 // Summary is the service's responsibility in one sentence.
-func (m *Manifest) Summary() string { return m.text("summary") }
+func (m *Manifest) Summary() string { return m.text(field.Summary) }
 
 // Stack lists the main languages and frameworks.
-func (m *Manifest) Stack() []string { return m.list("stack") }
+func (m *Manifest) Stack() []string { return m.list(field.Stack) }
 
 // Dependencies lists the ids of the direct dependencies.
-func (m *Manifest) Dependencies() []string { return m.list("dependencies") }
+func (m *Manifest) Dependencies() []string { return m.list(field.Dependencies) }
 
 // Interfaces lists the declared interfaces.
 func (m *Manifest) Interfaces() []Interface {
 	var v []Interface
-	if m.doc.Has("interfaces") {
-		_ = m.doc.Decode("interfaces", &v)
+	if m.doc.Has(field.Interfaces) {
+		_ = m.doc.Decode(field.Interfaces, &v)
 	}
 	return v
 }
 
 // Criticality is the declared level, and false when none is declared.
 func (m *Manifest) Criticality() (Level, bool) {
-	v := m.text("criticality")
+	v := m.text(field.Criticality)
 	return Level(v), v != ""
 }
 
@@ -272,10 +273,10 @@ func (m *Manifest) Criticality() (Level, bool) {
 // it. Without a declaration it is DefaultDocsDir.
 func (m *Manifest) DocsDir() (string, bool) {
 	var ctx map[string]any
-	if m.doc.Has("context") {
-		_ = m.doc.Decode("context", &ctx)
+	if m.doc.Has(field.Context) {
+		_ = m.doc.Decode(field.Context, &ctx)
 	}
-	if dir, ok := ctx["docs_dir"].(string); ok && dir != "" {
+	if dir, ok := ctx[field.DocsDir].(string); ok && dir != "" {
 		return dir, true
 	}
 	return DefaultDocsDir, false
@@ -286,7 +287,7 @@ func (m *Manifest) SetSummary(summary string, opts ...Option) error {
 	if strings.TrimSpace(summary) == "" {
 		return fmt.Errorf("%w: summary must not be empty", ErrInvalid)
 	}
-	return m.write("summary", summary, opts)
+	return m.write(field.Summary, summary, opts)
 }
 
 // SetStack writes the stack.
@@ -294,7 +295,7 @@ func (m *Manifest) SetStack(stack []string, opts ...Option) error {
 	if stack == nil {
 		stack = []string{}
 	}
-	return m.write("stack", stack, opts)
+	return m.write(field.Stack, stack, opts)
 }
 
 // SetDependencies writes the dependencies, keeping the given order.
@@ -305,7 +306,7 @@ func (m *Manifest) SetDependencies(ids []string, opts ...Option) error {
 	if ids == nil {
 		ids = []string{}
 	}
-	return m.write("dependencies", ids, opts)
+	return m.write(field.Dependencies, ids, opts)
 }
 
 // SetCriticality writes the declared criticality.
@@ -313,7 +314,7 @@ func (m *Manifest) SetCriticality(level Level, opts ...Option) error {
 	if err := checkLevel(level); err != nil {
 		return err
 	}
-	return m.write("criticality", string(level), opts)
+	return m.write(field.Criticality, string(level), opts)
 }
 
 // SetDocsDir writes context.docs_dir and keeps the other keys under context.
@@ -325,15 +326,15 @@ func (m *Manifest) SetDocsDir(dir string, opts ...Option) error {
 		return err
 	}
 	var ctx map[string]any
-	if m.doc.Has("context") {
-		if err := m.doc.Decode("context", &ctx); err != nil {
+	if m.doc.Has(field.Context) {
+		if err := m.doc.Decode(field.Context, &ctx); err != nil {
 			return fmt.Errorf("%w: context must be a mapping", ErrInvalid)
 		}
 	}
 	if ctx == nil {
 		ctx = map[string]any{}
 	}
-	if current, ok := ctx["docs_dir"]; ok {
+	if current, ok := ctx[field.DocsDir]; ok {
 		if current == dir {
 			return nil
 		}
@@ -341,8 +342,8 @@ func (m *Manifest) SetDocsDir(dir string, opts ...Option) error {
 			return owner.Refuse("context.docs_dir")
 		}
 	}
-	ctx["docs_dir"] = dir
-	return m.set("context", ctx)
+	ctx[field.DocsDir] = dir
+	return m.set(field.Context, ctx)
 }
 
 func (m *Manifest) guard() error {
@@ -395,84 +396,84 @@ func (m *Manifest) Validate() []diagnostic.Diagnostic {
 		}
 	}
 	if _, declared := m.DocsDir(); !declared {
-		add(diagnostic.Warning, "context", fmt.Sprintf("context.docs_dir is not set; using %s/", DefaultDocsDir))
+		add(diagnostic.Warning, field.Context, fmt.Sprintf("context.docs_dir is not set; using %s/", DefaultDocsDir))
 	}
 	return out
 }
 
 func (m *Manifest) validateVersion(bad func(key, msg string)) {
-	if !m.doc.Has("schema_version") {
-		bad("schema_version", "schema_version is required")
+	if !m.doc.Has(field.SchemaVersion) {
+		bad(field.SchemaVersion, "schema_version is required")
 		return
 	}
 	v, ok := m.schemaVersion()
 	switch {
 	case !ok:
-		bad("schema_version", "schema_version must be an integer")
+		bad(field.SchemaVersion, "schema_version must be an integer")
 	case v > SupportedVersion:
-		bad("schema_version", fmt.Sprintf("schema_version %d is newer than the supported %d; the file is read-only", v, SupportedVersion))
+		bad(field.SchemaVersion, fmt.Sprintf("schema_version %d is newer than the supported %d; the file is read-only", v, SupportedVersion))
 	case v < 1:
-		bad("schema_version", "schema_version must be 1 or more")
+		bad(field.SchemaVersion, "schema_version must be 1 or more")
 	}
 }
 
 func (m *Manifest) validateRequired(bad func(key, msg string)) {
-	if !m.doc.Has("id") {
-		bad("id", "id is required")
+	if !m.doc.Has(field.ID) {
+		bad(field.ID, "id is required")
 	} else if !idPattern.MatchString(m.ID()) {
-		bad("id", "id must be kebab-case")
+		bad(field.ID, "id must be kebab-case")
 	}
-	if !m.doc.Has("kind") {
-		bad("kind", "kind is required")
+	if !m.doc.Has(field.Kind) {
+		bad(field.Kind, "kind is required")
 	} else if !slices.Contains(kinds, m.Kind()) {
-		bad("kind", "kind must be one of "+strings.Join(kinds, ", "))
+		bad(field.Kind, "kind must be one of "+strings.Join(kinds, ", "))
 	}
-	if !m.doc.Has("summary") {
-		bad("summary", "summary is required")
+	if !m.doc.Has(field.Summary) {
+		bad(field.Summary, "summary is required")
 	} else if strings.TrimSpace(m.Summary()) == "" {
-		bad("summary", "summary must be a non-empty string")
+		bad(field.Summary, "summary must be a non-empty string")
 	}
-	if !m.doc.Has("stack") {
-		bad("stack", "stack is required")
-	} else if !m.isStringList("stack") {
-		bad("stack", "stack must be a list of strings")
+	if !m.doc.Has(field.Stack) {
+		bad(field.Stack, "stack is required")
+	} else if !m.isStringList(field.Stack) {
+		bad(field.Stack, "stack must be a list of strings")
 	}
 }
 
 func (m *Manifest) validateOptional(bad func(key, msg string)) {
-	if m.doc.Has("dependencies") {
-		if !m.isStringList("dependencies") {
-			bad("dependencies", "dependencies must be a list of ids")
+	if m.doc.Has(field.Dependencies) {
+		if !m.isStringList(field.Dependencies) {
+			bad(field.Dependencies, "dependencies must be a list of ids")
 		} else if err := checkDependencies(m.Dependencies()); err != nil {
-			bad("dependencies", err.Error())
+			bad(field.Dependencies, err.Error())
 		}
 	}
-	if m.doc.Has("criticality") {
-		if err := checkLevel(Level(m.text("criticality"))); err != nil {
-			bad("criticality", err.Error())
+	if m.doc.Has(field.Criticality) {
+		if err := checkLevel(Level(m.text(field.Criticality))); err != nil {
+			bad(field.Criticality, err.Error())
 		}
 	}
-	if m.doc.Has("interfaces") {
+	if m.doc.Has(field.Interfaces) {
 		var list []Interface
-		if err := m.doc.Decode("interfaces", &list); err != nil {
-			bad("interfaces", "interfaces must be a list of name and protocol")
+		if err := m.doc.Decode(field.Interfaces, &list); err != nil {
+			bad(field.Interfaces, "interfaces must be a list of name and protocol")
 		}
 		for _, in := range list {
 			if in.Name == "" || in.Protocol == "" {
-				bad("interfaces", "every interface needs a name and a protocol")
+				bad(field.Interfaces, "every interface needs a name and a protocol")
 				break
 			}
 		}
 	}
-	if m.doc.Has("context") {
+	if m.doc.Has(field.Context) {
 		var ctx map[string]any
-		if err := m.doc.Decode("context", &ctx); err != nil {
-			bad("context", "context must be a mapping")
-		} else if dir, ok := ctx["docs_dir"]; ok {
+		if err := m.doc.Decode(field.Context, &ctx); err != nil {
+			bad(field.Context, "context must be a mapping")
+		} else if dir, ok := ctx[field.DocsDir]; ok {
 			if s, isString := dir.(string); !isString {
-				bad("context", "context.docs_dir must be a string")
+				bad(field.Context, "context.docs_dir must be a string")
 			} else if err := checkDocsDir(s); err != nil {
-				bad("context", err.Error())
+				bad(field.Context, err.Error())
 			}
 		}
 	}

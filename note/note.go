@@ -17,6 +17,7 @@ import (
 	"strings"
 
 	"github.com/Pitaiya/sdk-writer/diagnostic"
+	"github.com/Pitaiya/sdk-writer/internal/field"
 	"github.com/Pitaiya/sdk-writer/internal/yamlx"
 	"github.com/Pitaiya/sdk-writer/owner"
 )
@@ -72,11 +73,11 @@ var (
 	directions = []Direction{Exposes, Consumes}
 	relations  = []string{"documents", "depends_on", "affects"}
 
-	common = []string{"schema_version", "id", "type", "title", "service", "tags", "owners", "status", "links"}
+	common = []string{field.SchemaVersion, field.ID, field.Type, field.Title, field.Service, field.Tags, field.Owners, field.Status, field.Links}
 	extra  = map[Type][]string{
 		ServiceDoc:   nil,
-		Runbook:      {"alerts"},
-		InterfaceDoc: {"interface", "direction", "spec"},
+		Runbook:      {field.Alerts},
+		InterfaceDoc: {field.Interface, field.Direction, field.Spec},
 	}
 )
 
@@ -150,19 +151,19 @@ func New(path string, spec Spec) (*Document, error) {
 		value any
 		skip  bool
 	}{
-		{"schema_version", SupportedVersion, false},
-		{"id", spec.ID, false},
-		{"type", string(spec.Type), false},
-		{"title", spec.Title, false},
-		{"service", spec.Service, false},
-		{"alerts", spec.Alerts, spec.Type != Runbook},
-		{"interface", spec.Interface, spec.Type != InterfaceDoc},
-		{"direction", string(spec.Direction), spec.Type != InterfaceDoc},
-		{"spec", spec.SpecPath, spec.Type != InterfaceDoc || spec.SpecPath == ""},
-		{"status", string(spec.Status), spec.Status == ""},
-		{"tags", spec.Tags, len(spec.Tags) == 0},
-		{"owners", spec.Owners, len(spec.Owners) == 0},
-		{"links", spec.Links, len(spec.Links) == 0},
+		{field.SchemaVersion, SupportedVersion, false},
+		{field.ID, spec.ID, false},
+		{field.Type, string(spec.Type), false},
+		{field.Title, spec.Title, false},
+		{field.Service, spec.Service, false},
+		{field.Alerts, spec.Alerts, spec.Type != Runbook},
+		{field.Interface, spec.Interface, spec.Type != InterfaceDoc},
+		{field.Direction, string(spec.Direction), spec.Type != InterfaceDoc},
+		{field.Spec, spec.SpecPath, spec.Type != InterfaceDoc || spec.SpecPath == ""},
+		{field.Status, string(spec.Status), spec.Status == ""},
+		{field.Tags, spec.Tags, len(spec.Tags) == 0},
+		{field.Owners, spec.Owners, len(spec.Owners) == 0},
+		{field.Links, spec.Links, len(spec.Links) == 0},
 	}
 	for _, f := range fields {
 		if f.skip {
@@ -256,7 +257,7 @@ func (d *Document) ReadOnly() bool { return d.readOnly }
 
 // IsContext reports whether the frontmatter has an id and a type, which is what
 // makes a Markdown file one of ours.
-func (d *Document) IsContext() bool { return d.fm.Has("id") && d.fm.Has("type") }
+func (d *Document) IsContext() bool { return d.fm.Has(field.ID) && d.fm.Has(field.Type) }
 
 func (d *Document) text(key string) string {
 	var v string
@@ -276,56 +277,56 @@ func (d *Document) list(key string) []string {
 
 func (d *Document) schemaVersion() (int, bool) {
 	var v int
-	if !d.fm.Has("schema_version") || d.fm.Decode("schema_version", &v) != nil {
+	if !d.fm.Has(field.SchemaVersion) || d.fm.Decode(field.SchemaVersion, &v) != nil {
 		return 0, false
 	}
 	return v, true
 }
 
 // ID is the document id.
-func (d *Document) ID() string { return d.text("id") }
+func (d *Document) ID() string { return d.text(field.ID) }
 
 // Type is service, runbook or interface.
-func (d *Document) Type() Type { return Type(d.text("type")) }
+func (d *Document) Type() Type { return Type(d.text(field.Type)) }
 
 // Title is the document title.
-func (d *Document) Title() string { return d.text("title") }
+func (d *Document) Title() string { return d.text(field.Title) }
 
 // Service is the id of the service the document belongs to.
-func (d *Document) Service() string { return d.text("service") }
+func (d *Document) Service() string { return d.text(field.Service) }
 
 // Status defaults to active.
 func (d *Document) Status() Status {
-	if s := d.text("status"); s != "" {
+	if s := d.text(field.Status); s != "" {
 		return Status(s)
 	}
 	return Active
 }
 
 // Tags are free labels.
-func (d *Document) Tags() []string { return d.list("tags") }
+func (d *Document) Tags() []string { return d.list(field.Tags) }
 
 // Owners are free strings: names, e-mails or GitHub handles.
-func (d *Document) Owners() []string { return d.list("owners") }
+func (d *Document) Owners() []string { return d.list(field.Owners) }
 
 // Alerts are the names of the alerts a runbook handles.
-func (d *Document) Alerts() []string { return d.list("alerts") }
+func (d *Document) Alerts() []string { return d.list(field.Alerts) }
 
 // InterfaceName is the entry of `interfaces` in service.yaml that an interface
 // document describes.
-func (d *Document) InterfaceName() string { return d.text("interface") }
+func (d *Document) InterfaceName() string { return d.text(field.Interface) }
 
 // Direction is exposes or consumes.
-func (d *Document) Direction() Direction { return Direction(d.text("direction")) }
+func (d *Document) Direction() Direction { return Direction(d.text(field.Direction)) }
 
 // Spec is the path of the interface's specification file.
-func (d *Document) Spec() string { return d.text("spec") }
+func (d *Document) Spec() string { return d.text(field.Spec) }
 
 // Links maps each relation to its targets.
 func (d *Document) Links() map[string][]string {
 	var v map[string][]string
-	if d.fm.Has("links") {
-		_ = d.fm.Decode("links", &v)
+	if d.fm.Has(field.Links) {
+		_ = d.fm.Decode(field.Links, &v)
 	}
 	return v
 }
@@ -335,7 +336,7 @@ func (d *Document) SetTitle(title string, opts ...owner.Option) error {
 	if strings.TrimSpace(title) == "" || strings.ContainsAny(title, "\r\n") {
 		return fmt.Errorf("%w: title must be a single non-empty line", ErrInvalid)
 	}
-	return d.write("title", title, opts)
+	return d.write(field.Title, title, opts)
 }
 
 // SetStatus writes the status.
@@ -343,17 +344,17 @@ func (d *Document) SetStatus(status Status, opts ...owner.Option) error {
 	if !slices.Contains(statuses, status) {
 		return fmt.Errorf("%w: status %q must be draft, active or deprecated", ErrInvalid, status)
 	}
-	return d.write("status", string(status), opts)
+	return d.write(field.Status, string(status), opts)
 }
 
 // SetTags writes the tags.
 func (d *Document) SetTags(tags []string, opts ...owner.Option) error {
-	return d.write("tags", nonNil(tags), opts)
+	return d.write(field.Tags, nonNil(tags), opts)
 }
 
 // SetOwners writes the owners.
 func (d *Document) SetOwners(owners []string, opts ...owner.Option) error {
-	return d.write("owners", nonNil(owners), opts)
+	return d.write(field.Owners, nonNil(owners), opts)
 }
 
 // SetAlerts writes the alerts of a runbook, which must not be empty.
@@ -361,7 +362,7 @@ func (d *Document) SetAlerts(alerts []string, opts ...owner.Option) error {
 	if len(alerts) == 0 || slices.Contains(alerts, "") {
 		return fmt.Errorf("%w: a runbook needs the names of the alerts it handles", ErrInvalid)
 	}
-	return d.write("alerts", alerts, opts)
+	return d.write(field.Alerts, alerts, opts)
 }
 
 // SetSpec writes the path of the interface's specification file.
@@ -369,7 +370,7 @@ func (d *Document) SetSpec(path string, opts ...owner.Option) error {
 	if err := checkSpecPath(path); err != nil {
 		return err
 	}
-	return d.write("spec", path, opts)
+	return d.write(field.Spec, path, opts)
 }
 
 // AddLink adds a target to a relation. Links only grow, so this needs no
@@ -383,7 +384,7 @@ func (d *Document) AddLink(relation, target string) error {
 		return ErrUnsupportedVersion
 	}
 	current := d.Links()
-	if d.fm.Has("links") && current == nil {
+	if d.fm.Has(field.Links) && current == nil {
 		return fmt.Errorf("%w: links must be a mapping of relation to targets", ErrInvalid)
 	}
 	if slices.Contains(current[relation], target) {
@@ -393,7 +394,7 @@ func (d *Document) AddLink(relation, target string) error {
 		current = map[string][]string{}
 	}
 	current[relation] = append(current[relation], target)
-	return d.set("links", current)
+	return d.set(field.Links, current)
 }
 
 func nonNil(list []string) []string {
@@ -438,19 +439,19 @@ func (d *Document) Validate() []diagnostic.Diagnostic {
 	d.validateCommon(bad)
 	switch d.Type() {
 	case Runbook:
-		if !d.fm.Has("alerts") || len(d.Alerts()) == 0 {
-			bad("alerts", "a runbook needs alerts, the names of the alerts it handles")
+		if !d.fm.Has(field.Alerts) || len(d.Alerts()) == 0 {
+			bad(field.Alerts, "a runbook needs alerts, the names of the alerts it handles")
 		}
 	case InterfaceDoc:
 		if d.InterfaceName() == "" {
-			bad("interface", "an interface document needs interface, the name of an entry in service.yaml")
+			bad(field.Interface, "an interface document needs interface, the name of an entry in service.yaml")
 		}
 		if !slices.Contains(directions, d.Direction()) {
-			bad("direction", "direction must be exposes or consumes")
+			bad(field.Direction, "direction must be exposes or consumes")
 		}
-		if d.fm.Has("spec") {
+		if d.fm.Has(field.Spec) {
 			if err := checkSpecPath(d.Spec()); err != nil {
-				bad("spec", err.Error())
+				bad(field.Spec, err.Error())
 			}
 		}
 	}
@@ -469,42 +470,42 @@ func (d *Document) Validate() []diagnostic.Diagnostic {
 
 func (d *Document) validateCommon(bad func(key, msg string)) {
 	switch v, ok := d.schemaVersion(); {
-	case !d.fm.Has("schema_version"):
-		bad("schema_version", "schema_version is required")
+	case !d.fm.Has(field.SchemaVersion):
+		bad(field.SchemaVersion, "schema_version is required")
 	case !ok:
-		bad("schema_version", "schema_version must be an integer")
+		bad(field.SchemaVersion, "schema_version must be an integer")
 	case v > SupportedVersion:
-		bad("schema_version", fmt.Sprintf("schema_version %d is newer than the supported %d; the document is read-only", v, SupportedVersion))
+		bad(field.SchemaVersion, fmt.Sprintf("schema_version %d is newer than the supported %d; the document is read-only", v, SupportedVersion))
 	case v < 1:
-		bad("schema_version", "schema_version must be 1 or more")
+		bad(field.SchemaVersion, "schema_version must be 1 or more")
 	}
 	if !idPattern.MatchString(d.ID()) {
-		bad("id", "id must be kebab-case")
+		bad(field.ID, "id must be kebab-case")
 	}
 	if !slices.Contains(types, d.Type()) {
-		bad("type", "type must be service, runbook or interface")
+		bad(field.Type, "type must be service, runbook or interface")
 	}
 	if strings.TrimSpace(d.Title()) == "" {
-		bad("title", "title is required")
+		bad(field.Title, "title is required")
 	}
 	if !idPattern.MatchString(d.Service()) {
-		bad("service", "service is required and must be a service id")
+		bad(field.Service, "service is required and must be a service id")
 	}
-	for _, key := range []string{"tags", "owners"} {
+	for _, key := range []string{field.Tags, field.Owners} {
 		var v []string
 		if d.fm.Has(key) && d.fm.Decode(key, &v) != nil {
 			bad(key, key+" must be a list of strings")
 		}
 	}
-	if d.fm.Has("status") && !slices.Contains(statuses, Status(d.text("status"))) {
-		bad("status", "status must be draft, active or deprecated")
+	if d.fm.Has(field.Status) && !slices.Contains(statuses, Status(d.text(field.Status))) {
+		bad(field.Status, "status must be draft, active or deprecated")
 	}
-	if d.fm.Has("links") {
+	if d.fm.Has(field.Links) {
 		var links map[string][]string
-		if err := d.fm.Decode("links", &links); err != nil {
-			bad("links", "links must be a mapping of relation to a list of targets")
+		if err := d.fm.Decode(field.Links, &links); err != nil {
+			bad(field.Links, "links must be a mapping of relation to a list of targets")
 		} else if err := checkLinks(links); err != nil {
-			bad("links", err.Error())
+			bad(field.Links, err.Error())
 		}
 	}
 }
