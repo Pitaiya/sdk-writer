@@ -6,7 +6,7 @@ Veja o [desenho](docs/design.md) e o [handoff](handoff/README.md) para escopo, d
 
 ## Estado
 
-Só o desenho. Ainda não há código: a linguagem (Go é a proposta) precisa ser confirmada antes do primeiro commit de implementação.
+Só o desenho. A linguagem é Go. Ainda não há código.
 
 ## Uso previsto
 

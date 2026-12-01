@@ -6,13 +6,17 @@ Uma biblioteca que entrega **métodos** para criar e atualizar, de forma padroni
 
 A biblioteca **nunca grava no disco, não faz commit e não fala com o GitHub**. Ela recebe a árvore atual do repositório, aplica as mudanças em memória e devolve um conjunto de mudanças (`ChangeSet`) com os arquivos a criar, alterar ou apagar.
 
+## Linguagem
+
+**Go**, confirmado pela pessoa em 2026-12-01. O único serviço que aplica é o `ms-context-manager`, em Go, e a edição de YAML por nós (`yaml.v3`) preserva comentários, o que o desenho exige.
+
 ## Quem usa e como
 
 | Componente | Relação |
 | --- | --- |
 | `ms-context-manager` (Go) | Único escritor. Importa a biblioteca, monta o `ChangeSet` e o entrega ao `ms-integrations` (`pull_request.open`). |
 | `ms-integrations` | Aplica o `ChangeSet` no repo do cliente, abrindo o PR. Não conhece o formato dos arquivos. |
-| `desktop-app` (TS) | Não importa a biblioteca. Edita pelo `ms-context-manager`. |
+| `desktop-app` (TS) | Não importa a biblioteca. Para editar uma cópia **local**, chama o binário `sdk-writer` (veja "Uso em aplicação local"). Para o que a Pitaiya escreve no repo do cliente, passa pelo `ms-context-manager`. |
 | `parrot` (Ruby) | Só lê o `service.yaml` e valida contra o mesmo schema. Não escreve. |
 | scanners | Nunca escrevem no repo do cliente. |
 
@@ -55,6 +59,25 @@ Um `ChangeSet` é uma lista de `FileChange{Path, Op, Content, Diff}`, com `Op` i
 | `Migrate(path, version)` | Sobe um arquivo para outra versão do schema. |
 | `changeset.ApplyDir(dir, cs)` | Aplica numa pasta (testes e uso local). |
 
+## Uso em aplicação local (desktop-app)
+
+O `desktop-app` é Electron e TypeScript e trabalha em repositórios locais, então não pode importar um pacote Go. A mesma implementação serve por dois caminhos, sem duplicar a lógica:
+
+- Pacote `local`, para aplicações Go: `local.Open(dir)` abre uma pasta (sobre `os.DirFS`) e `local.Apply(dir, changes)` grava o `ChangeSet` nela.
+- **Binário `sdk-writer`** (`cmd/sdk-writer`), compilado para cada sistema e empacotado no app. O `desktop-app` o chama como processo, com JSON de entrada (as operações) e de saída (o `ChangeSet` ou os diagnósticos). Subcomandos: `plan`, `apply` e `validate`. Esse é o caminho recomendado.
+
+A alternativa seria compilar para WebAssembly e rodar dentro do Electron. Funciona, mas o binário é mais simples de depurar e de atualizar. Uma versão em TypeScript duplicaria as garantias e foi descartada.
+
+Na cópia local quem decide commitar é a pessoa que usa o app. Isso não contradiz o escritor único: o `ms-context-manager` continua sendo o único escritor **automatizado** no repo do cliente, por PR.
+
+## O `.parrot` fica de fora
+
+O `.parrot` é gerado pelo próprio `parrot` (hoje não existe um comando para isso, e um `parrot init` é a ideia). A biblioteca não o conhece.
+
+## Dados de scan fora do `service.yaml`
+
+O resultado de cada execução não vai para o `service.yaml`: seria um PR a cada scan. O relatório bruto fica num bucket, guardado pelo `ms-debt-manager`, com expiração. No `service.yaml` ficam só fatos estáveis (dependências, interfaces).
+
 ## O que não é responsabilidade dela
 
 - Git, GitHub e PR: do `ms-integrations`.
@@ -71,6 +94,8 @@ sdk-writer/
   note/                  documento Markdown com frontmatter, blocos gerenciados
   schema/                JSON Schemas embutidos (go:embed), Validate, versões e Migrate
   changeset/             ChangeSet, FileChange, diff, ApplyDir
+  local/                 abrir e aplicar numa pasta local (os.DirFS)
+  cmd/sdk-writer/        binário com plan, apply e validate (JSON), usado pelo desktop-app
   internal/yamlx/        edição de YAML por nós, preservando comentários
   internal/mdx/          separar e juntar frontmatter, achar blocos gerenciados
   testdata/              árvores de entrada e saída esperada (golden)
@@ -95,9 +120,7 @@ Tags semânticas `vX.Y.Z`. Os serviços fixam a versão no `go.mod`. O repo é p
 
 ## Em aberto
 
-- **Linguagem.** Go é a proposta, porque o único consumidor que aplica é o `ms-context-manager`, em Go. Uma biblioteca Ruby, como o diagrama sugeria, obrigaria o manager a chamar um processo Ruby. A estrutura acima vale nas duas linguagens, mas precisa ser confirmada antes do primeiro código.
-- **Fonte do schema.** O `contracts` é a fonte da verdade. Como ele está vazio, os schemas começam em `schema/` e se mudam para lá depois, com um teste que acuse divergência.
-- **Onde ficam os documentos** no repo do cliente (a proposta é `docs/`) e **o esquema do frontmatter** (campos e relações).
-- **Dados de scan no `service.yaml`.** Gravar o resultado de cada execução gera um PR a cada scan. A proposta é gravar só fatos estáveis (dependências, interfaces) e deixar o resultado por execução no `ms-debt-manager`.
-- **`.parrot`.** O `ms-context-manager` também gera esse arquivo. Falta decidir se a biblioteca ganha um pacote para ele.
+- **Fonte do schema.** O `contracts` é a fonte da verdade. Como ele está vazio, os schemas começam em `schema/` e se mudam para lá depois, com um teste que acuse divergência. A reconciliação com o `contracts` fica para depois.
+- **Onde ficam os documentos** no repo do cliente e **o esquema do frontmatter** (campos e relações). Em uma sessão de perguntas com a pessoa.
+- **Protocolo JSON do binário** usado pelo `desktop-app`.
 - **`pull_request.open`** do `ms-integrations` precisa aceitar `delete` além de `create` e `update`, para entregar um `ChangeSet` completo.

@@ -12,15 +12,17 @@ Biblioteca de **escrita padronizada** dos arquivos que a Pitaiya mantém no repo
 - **Cada campo tem dono** (`human` ou `pitaiya`). Campo humano só muda com `Override`.
 - **Idempotente e determinística:** planejar o mesmo estado dá `ChangeSet` vazio, e a mesma entrada gera os mesmos bytes.
 - **Versionada:** `schema_version` em cada arquivo, com `Migrate`.
+- **Linguagem: Go** (confirmado em 2026-12-01).
+- **Uso local (`desktop-app`):** pelo binário `sdk-writer` (JSON de entrada e saída), empacotado no app, e pelo pacote `local` para aplicações Go.
+- **Fora do SDK:** o `.parrot` (gerado pelo `parrot`) e os resultados de scan (bucket do `ms-debt-manager`, com expiração).
 - O desenho completo está em [docs/design.md](../docs/design.md).
 
 ## Pendências
 
-- Confirmar a linguagem (Go proposto) e então criar o módulo (`build: go mod init`).
-- Definir os schemas: o `contracts` é a fonte da verdade, mas está vazio. Começam em `schema/`.
-- Definir o esquema do frontmatter dos documentos e onde eles ficam no repo do cliente.
-- Decidir se dados de scan entram no `service.yaml` e quais.
-- Decidir se a biblioteca ganha suporte ao `.parrot`.
+- Instalar o Go e criar o módulo (`build: go mod init`), depois começar pelo `manifest` e pelo `Plan`.
+- Schemas: começam em `schema/`. A reconciliação com o `contracts`, que está vazio, fica para depois.
+- Definir o esquema do frontmatter dos documentos e onde eles ficam no repo do cliente, em uma sessão de perguntas.
+- Definir o protocolo JSON do binário usado pelo `desktop-app`.
 - O `pull_request.open` do `ms-integrations` precisa aceitar `delete`.
 
 ## Onde começar
