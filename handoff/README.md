@@ -20,12 +20,16 @@ Biblioteca de **escrita padronizada** dos arquivos que a Pitaiya mantém no repo
 
 ## Pendências
 
-- Instalar o Go e criar o módulo (`build: go mod init`), depois começar pelo `manifest` e pelo `Plan`.
+- Próximos passos: pacote `note` (documentos do `frontmatter.md`), `Migrate`, pacote `local`, binário `cmd/sdk-writer` com o protocolo JSON, e as árvores golden.
 - Schemas: começam em `schema/`. A reconciliação com o `contracts`, que está vazio, fica para depois.
 - Resolver os pontos em aberto de [docs/frontmatter.md](../docs/frontmatter.md): valores de `status`, repos com mais de um serviço, nomes estáveis de alerta e ids ambíguos.
 - Definir o protocolo JSON do binário usado pelo `desktop-app`.
 - O `pull_request.open` do `ms-integrations` precisa aceitar `delete`.
 
+## Estado
+
+Go 1.27 instalado e o módulo criado. Feitos e testados (cobertura de 93,8%): `Open`, o `service.yaml` (leitores, setters com a regra de dono, `Validate`, criação), o `ChangeSet` e `ApplyDir`, e o editor de YAML por trechos de texto. A lista do que falta está em [docs/design.md](../docs/design.md), seção "Estado da implementação".
+
 ## Onde começar
 
-[docs/design.md](../docs/design.md): modelo, garantias, métodos da v1 e estrutura de pastas.
+[docs/design.md](../docs/design.md): modelo, garantias, métodos da v1, estado da implementação e estrutura de pastas. O código começa em `workspace.go`, e o editor de YAML está em `internal/yamlx`.

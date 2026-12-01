@@ -6,16 +6,24 @@ Veja o [desenho](docs/design.md), o [formato dos documentos](docs/frontmatter.md
 
 ## Estado
 
-Só o desenho. A linguagem é Go. Ainda não há código.
+Em Go. Já funcionam a leitura, a edição e a criação do `service.yaml`, preservando comentários e linhas em branco, e o `ChangeSet`. Faltam os documentos de contexto, o binário para o `desktop-app` e as migrações. Veja o estado no [desenho](docs/design.md).
 
-## Uso previsto
+## Uso
 
 ```go
-ws, diags, err := sdkwriter.Open(fsys)
+ws, diags, err := sdkwriter.Open(fsys) // fsys é um fs.FS com a árvore do repo
 ws.Manifest().SetCriticality(manifest.High)
 changes, err := ws.Plan() // o serviço aplica
 ```
 
+Um valor que o usuário declarou só muda com `manifest.Override()`; sem ele, o método devolve `ErrHumanOwned`. Para aplicar numa pasta local (testes), `changeset.ApplyDir(dir, changes)`.
+
 ## Verificação
 
-A definir com a stack. A intenção é `gofmt`, `go vet` e `go test -race -cover`.
+```sh
+gofmt -l .
+go vet ./...
+go test -cover ./...
+```
+
+O CI também roda `go test -race` e exige 90% de cobertura.

@@ -54,14 +54,26 @@ O frontmatter dos documentos de contexto (`service`, `runbook` e `interface`), a
 
 | Método | O que faz |
 | --- | --- |
-| `Open(fsys)` | Lê o `service.yaml` e os documentos da árvore e devolve um `Workspace` e os diagnósticos. |
-| `Manifest()` | Acesso ao `service.yaml`: `ID`, `Kind`, `Summary`, `Stack`, `Interfaces`, `Dependencies`, `Criticality`, com leitores e `Set*` tipados. |
+| `Open(fsys)` | Lê o `service.yaml` e os documentos da árvore e devolve um `Workspace` e os diagnósticos. Um `service.yaml` ausente não é erro. |
+| `Manifest()` | Acesso ao `service.yaml`: leitores (`ID`, `Kind`, `Summary`, `Stack`, `Interfaces`, `Dependencies`, `Criticality`, `DocsDir`) e `Set*` tipados (`SetSummary`, `SetStack`, `SetDependencies`, `SetCriticality`, `SetDocsDir`). |
+| `CreateManifest(spec)` | Cria um `service.yaml` novo, com as chaves numa ordem fixa. |
 | `UpsertNote(spec)` e `RemoveNote(id)` | Cria, atualiza ou remove um documento. Só toca o frontmatter e os blocos gerenciados. |
 | `Link(from, to, relation)` | Registra uma relação entre documentos ou serviços no frontmatter. |
 | `Validate()` | Confere os arquivos contra o schema da versão deles. |
 | `Plan()` | Devolve o `ChangeSet`. |
 | `Migrate(path, version)` | Sobe um arquivo para outra versão do schema. |
 | `changeset.ApplyDir(dir, cs)` | Aplica numa pasta (testes e uso local). |
+
+## Estado da implementação
+
+Feito e testado: `Open`, `Manifest()` com leitores e setters, `CreateManifest`, `Validate`, `Plan`, o `ChangeSet` com `ApplyDir` (que usa `os.Root`, então não sai da pasta nem por link simbólico) e o editor de YAML por trechos.
+
+- **Edição por trechos de texto, não por nós.** Só chaves do nível de cima são editadas. O bloco de uma chave vai da linha dela até a última linha de conteúdo antes da próxima chave. Comentários e linhas em branco fora do bloco ficam intactos; dentro de um bloco reescrito os comentários se perdem, exceto o do fim de um valor de uma linha. Isso preserva mais do que reserializar com `yaml.v3`, que descartaria linhas em branco.
+- **Validação em código Go**, por campo. Os JSON Schemas embutidos (`schema/`) ficam para quando o `contracts` os tiver.
+- **`FileChange` sem `Diff` por enquanto.**
+- **Quem muda um valor do usuário** passa `manifest.Override()`; sem ele, `ErrHumanOwned`.
+
+Falta: o pacote `note` (documentos, `UpsertNote`, `Link`), `Migrate`, o pacote `local`, o binário `cmd/sdk-writer` e as árvores golden.
 
 ## Uso em aplicação local (desktop-app)
 
@@ -94,15 +106,16 @@ O resultado de cada execução não vai para o `service.yaml`: seria um PR a cad
 sdk-writer/
   go.mod                 módulo github.com/Pitaiya/sdk-writer
   workspace.go           pacote raiz sdkwriter: Open, Workspace, Plan
-  manifest/              modelo do service.yaml, leitores e Set* tipados
-  note/                  documento Markdown com frontmatter, blocos gerenciados
-  schema/                JSON Schemas embutidos (go:embed), Validate, versões e Migrate
-  changeset/             ChangeSet, FileChange, diff, ApplyDir
-  local/                 abrir e aplicar numa pasta local (os.DirFS)
-  cmd/sdk-writer/        binário com plan, apply e validate (JSON), usado pelo desktop-app
-  internal/yamlx/        edição de YAML por nós, preservando comentários
-  internal/mdx/          separar e juntar frontmatter, achar blocos gerenciados
-  testdata/              árvores de entrada e saída esperada (golden)
+  manifest/              service.yaml: leitores, Set*, Validate, New            (feito)
+  changeset/             ChangeSet, FileChange, ApplyDir                       (feito)
+  diagnostic/            Diagnostic e Severity                                  (feito)
+  internal/yamlx/        edição de YAML por trechos de texto                    (feito)
+  note/                  documento Markdown com frontmatter, blocos gerenciados (falta)
+  schema/                JSON Schemas embutidos (go:embed) e Migrate            (falta)
+  local/                 abrir e aplicar numa pasta local (os.DirFS)            (falta)
+  cmd/sdk-writer/        binário com plan, apply e validate (JSON)              (falta)
+  internal/mdx/          separar e juntar frontmatter, achar blocos gerenciados (falta)
+  testdata/              árvores de entrada e saída esperada (golden)           (falta)
   docs/design.md         este documento
   handoff/README.md      escopo, decisões e pendências
 ```
@@ -116,7 +129,8 @@ sdk-writer/
 - **Round-trip:** abrir e planejar sem alterar nada não muda nenhum arquivo.
 - **Schema:** todo arquivo gerado valida contra o schema da versão dele.
 - As árvores de `testdata/` podem ser reaproveitadas pelo `parrot` e por qualquer leitor para validar a leitura.
-- CI: `gofmt`, `go vet`, `go test -race -cover`, com piso de cobertura.
+- CI (`.github/workflows/ci.yml`): `gofmt`, `go vet`, `go build` e `go test -race` com piso de cobertura de 90%. O `-race` roda só no CI: o gcc do MinGW desta máquina é antigo demais para ele.
+- Propriedades já feitas no editor de YAML: com 300 documentos aleatórios (comentários e linhas em branco), editar uma chave nunca altera o que está antes nem depois do bloco dela.
 
 ## Versionamento
 
