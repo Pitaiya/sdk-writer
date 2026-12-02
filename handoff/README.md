@@ -21,7 +21,7 @@ Biblioteca de **escrita padronizada** dos arquivos que a Pitaiya mantém no repo
 ## Pendências
 
 - Próximos passos: `RemoveNote`, mover os documentos quando `docs_dir` muda, `Migrate`, pacote `local` e o binário `cmd/sdk-writer` com o protocolo JSON.
-- Schemas: começam em `schema/`. A reconciliação com o `contracts`, que está vazio, fica para depois.
+- Schemas: `service.yaml` e o frontmatter dos documentos já estão no `contracts` (`schemas/service-manifest` e `schemas/context-document`), com exemplos. Falta o SDK validar o que gera contra eles, fixando uma tag, e conferir se as regras em Go e os schemas dizem o mesmo.
 - Resolver os pontos em aberto de [docs/frontmatter.md](../docs/frontmatter.md): valores de `status`, repos com mais de um serviço, nomes estáveis de alerta e ids ambíguos.
 - Definir o protocolo JSON do binário usado pelo `desktop-app`.
 - O `pull_request.open` do `ms-integrations` precisa aceitar `delete`.
