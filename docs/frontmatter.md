@@ -1,6 +1,6 @@
 # Documentos de contexto: formato v1
 
-Definido em uma sessão de perguntas com a pessoa em 2026-12-01. É o formato que o `sdk-writer` cria e valida, e que o `desktop-app` e o `ms-context-manager` leem. A fonte da verdade passará a ser o `contracts`, quando ele receber os schemas.
+Definido em uma sessão de perguntas com a pessoa em 2026-12-01. É o formato que o `sdk-writer` cria e valida, e que o desktop do `twig` e o `ms-context-manager` leem. A fonte da verdade passará a ser o `contracts`, quando ele receber os schemas.
 
 ## Onde ficam
 
@@ -58,7 +58,7 @@ links:
   depends_on: [db]
 ```
 
-- Um mapa em que a chave é o tipo da relação e o valor é uma lista de alvos. Cada relação vira uma aresta no grafo do `desktop-app`.
+- Um mapa em que a chave é o tipo da relação e o valor é uma lista de alvos. Cada relação vira uma aresta no grafo do desktop do `twig`.
 - Tipos aceitos: `documents` (descreve também outro serviço ou documento, além do `service`), `depends_on` (depende de) e `affects` (impacta quando falha ou muda).
 - Um alvo sem prefixo é um documento do próprio repo ou um serviço. Um documento de **outro** repo se escreve `servico:documento`, por exemplo `payments:refund-runbook`.
 - O SDK, que trabalha sem rede, confere os alvos do próprio repo. Os de outros repos ele valida só na sintaxe. Quem resolve é o `ms-context-manager`.
@@ -70,7 +70,7 @@ No MVP o texto é **só humano**. O SDK mexe apenas no frontmatter e nunca alter
 ## Regras de escrita e validação
 
 - **Campo desconhecido:** é preservado e gera aviso. Um erro de digitação, como `tag` no lugar de `tags`, aparece sem apagar o que o usuário escreveu.
-- **Dono dos campos:** na v1 todos os campos são do usuário. A automação pode **criar** um documento e preencher o que falta, mas não troca um valor existente. Uma edição do próprio usuário (o `desktop-app`, a web) passa `Override`. Uma exceção: os `links` só crescem, então acrescentar um alvo não exige `Override`; tirar ou trocar exige.
+- **Dono dos campos:** na v1 todos os campos são do usuário. A automação pode **criar** um documento e preencher o que falta, mas não troca um valor existente. Uma edição do próprio usuário (o desktop do `twig`, a web) passa `Override`. Uma exceção: os `links` só crescem, então acrescentar um alvo não exige `Override`; tirar ou trocar exige.
 - **Imutáveis:** `id`, `type`, `service` e, num documento de interface, `interface` e `direction` não mudam em um documento existente.
 - **Validação ao escrever:** o SDK recusa só o que a própria mudança invalida. Problemas que já existiam viram avisos e não bloqueiam as demais mudanças.
 - **Ordem das chaves:** na criação, `schema_version`, `id`, `type`, `title`, `service`, os campos do tipo, `status`, `tags`, `owners`, `links`. Em edição, a ordem existente é mantida.

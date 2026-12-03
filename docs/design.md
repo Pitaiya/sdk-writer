@@ -16,7 +16,7 @@ A biblioteca **nunca grava no disco, não faz commit e não fala com o GitHub**.
 | --- | --- |
 | `ms-context-manager` (Go) | Único escritor. Importa a biblioteca, monta o `ChangeSet` e o entrega ao `ms-integrations` (`pull_request.open`). |
 | `ms-integrations` | Aplica o `ChangeSet` no repo do cliente, abrindo o PR. Não conhece o formato dos arquivos. |
-| `desktop-app` (TS) | Não importa a biblioteca. Para editar uma cópia **local**, chama o binário `sdk-writer` (veja "Uso em aplicação local"). Para o que a Pitaiya escreve no repo do cliente, passa pelo `ms-context-manager`. |
+| desktop do `twig` (TS) | Não importa a biblioteca. Nesta fase edita só o **conteúdo** dos documentos locais, preservando o frontmatter. Para editar **metadados**, no futuro, chamará o binário `sdk-writer` (veja "Uso em aplicação local"). |
 | `parrot` (Ruby) | Só lê o `service.yaml` e valida contra o mesmo schema. Não escreve. |
 | scanners | Nunca escrevem no repo do cliente. |
 
@@ -80,12 +80,14 @@ Feito e testado: `Open` (que também acha os documentos pela pasta do `service.y
 
 Falta: `RemoveNote`, mover os documentos quando `docs_dir` muda, `Migrate`, o pacote `local` e o binário `cmd/sdk-writer`.
 
-## Uso em aplicação local (desktop-app)
+## Uso em aplicação local
 
-O `desktop-app` é Electron e TypeScript e trabalha em repositórios locais, então não pode importar um pacote Go. A mesma implementação serve por dois caminhos, sem duplicar a lógica:
+Em 2026-12-02 ficou decidido que o desktop do `twig` não edita metadados por enquanto, então o binário deixou de ser prioridade. O desenho abaixo vale para quando essa edição vier.
+
+O desktop do `twig` é Electron e TypeScript e trabalha em repositórios locais, então não pode importar um pacote Go. A mesma implementação serve por dois caminhos, sem duplicar a lógica:
 
 - Pacote `local`, para aplicações Go: `local.Open(dir)` abre uma pasta (sobre `os.DirFS`) e `local.Apply(dir, changes)` grava o `ChangeSet` nela.
-- **Binário `sdk-writer`** (`cmd/sdk-writer`), compilado para cada sistema e empacotado no app. O `desktop-app` o chama como processo, com JSON de entrada (as operações) e de saída (o `ChangeSet` ou os diagnósticos). Subcomandos: `plan`, `apply` e `validate`. Esse é o caminho recomendado.
+- **Binário `sdk-writer`** (`cmd/sdk-writer`), compilado para cada sistema e empacotado no app. O app o chama como processo, com JSON de entrada (as operações) e de saída (o `ChangeSet` ou os diagnósticos). Subcomandos: `plan`, `apply` e `validate`. Esse é o caminho recomendado.
 
 A alternativa seria compilar para WebAssembly e rodar dentro do Electron. Funciona, mas o binário é mais simples de depurar e de atualizar. Uma versão em TypeScript duplicaria as garantias e foi descartada.
 
@@ -148,5 +150,5 @@ Tags semânticas `vX.Y.Z`. Os serviços fixam a versão no `go.mod`. O repo é p
 
 - **Fonte do schema.** O `contracts` é a fonte da verdade. Como ele está vazio, os schemas começam em `schema/` e se mudam para lá depois, com um teste que acuse divergência. A reconciliação com o `contracts` fica para depois.
 - **Formato dos documentos:** definido em [frontmatter.md](frontmatter.md). Restam os pontos em aberto dele.
-- **Protocolo JSON do binário** usado pelo `desktop-app`.
+- **Protocolo JSON do binário**, quando o desktop passar a editar metadados.
 - **`pull_request.open`** do `ms-integrations` precisa aceitar `delete` além de `create` e `update`, para entregar um `ChangeSet` completo.

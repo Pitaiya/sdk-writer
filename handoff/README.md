@@ -13,7 +13,7 @@ Biblioteca de **escrita padronizada** dos arquivos que a Pitaiya mantém no repo
 - **Idempotente e determinística:** planejar o mesmo estado dá `ChangeSet` vazio, e a mesma entrada gera os mesmos bytes.
 - **Versionada:** `schema_version` em cada arquivo, com `Migrate`.
 - **Linguagem: Go** (confirmado em 2026-12-01).
-- **Uso local (`desktop-app`):** pelo binário `sdk-writer` (JSON de entrada e saída), empacotado no app, e pelo pacote `local` para aplicações Go.
+- **O escopo é metadado.** O desktop do `twig` (antes `desktop-app`) edita o conteúdo dos documentos sem passar por aqui. Se vier a editar metadados, usará o binário `sdk-writer` (JSON de entrada e saída); aplicações Go usarão o pacote `local`.
 - **Fora do SDK:** o `.parrot` (gerado pelo `parrot`) e os resultados de scan (bucket do `ms-debt-manager`, com expiração).
 - **Formato dos documentos (decidido em 2026-12-01):** [docs/frontmatter.md](../docs/frontmatter.md). A pasta é `context.docs_dir` no `service.yaml` (padrão `docs/`, com aviso se faltar), os tipos são `service`, `runbook` e `interface`, o corpo é só humano no MVP, e as relações são um mapa por tipo (`documents`, `depends_on`, `affects`).
 - O desenho completo está em [docs/design.md](../docs/design.md).
@@ -23,7 +23,7 @@ Biblioteca de **escrita padronizada** dos arquivos que a Pitaiya mantém no repo
 - Próximos passos: `RemoveNote`, mover os documentos quando `docs_dir` muda, `Migrate`, pacote `local` e o binário `cmd/sdk-writer` com o protocolo JSON.
 - Schemas: `service.yaml` e o frontmatter dos documentos já estão no `contracts` (`schemas/service-manifest` e `schemas/context-document`), com exemplos. Falta o SDK validar o que gera contra eles, fixando uma tag, e conferir se as regras em Go e os schemas dizem o mesmo.
 - Resolver os pontos em aberto de [docs/frontmatter.md](../docs/frontmatter.md): valores de `status`, repos com mais de um serviço, nomes estáveis de alerta e ids ambíguos.
-- Definir o protocolo JSON do binário usado pelo `desktop-app`.
+- Protocolo JSON do binário: só quando o desktop passar a editar metadados.
 - O `pull_request.open` do `ms-integrations` precisa aceitar `delete`.
 
 ## Estado
