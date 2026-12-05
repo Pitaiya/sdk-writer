@@ -8,7 +8,7 @@ A biblioteca **nunca grava no disco, não faz commit e não fala com o GitHub**.
 
 ## Linguagem
 
-**Go**, confirmado pela pessoa em 2026-12-01. O único serviço que aplica é o `ms-context-manager`, em Go, e a edição de YAML por nós (`yaml.v3`) preserva comentários, o que o desenho exige.
+**Go**, confirmado pela pessoa em 2026-12-01. O único serviço que aplica é o `ms-context-manager`, em Go, e a edição de YAML por trechos de texto (a leitura usa `yaml.v3`) preserva os comentários fora do bloco editado.
 
 ## Quem usa e como
 
@@ -43,7 +43,7 @@ O frontmatter dos documentos de contexto (`service`, `runbook` e `interface`), a
 ## Garantias
 
 1. **Sem efeito colateral.** Só lê a árvore recebida e devolve dados.
-2. **Preserva o que não é dela.** No YAML, comentários, ordem das chaves e estilo ficam como estão (a edição é por nós, não por reserialização). No Markdown, o corpo é preservado byte a byte. A biblioteca só mexe no frontmatter e nos blocos gerenciados, delimitados por `<!-- pitaiya:begin <id> -->` e `<!-- pitaiya:end <id> -->`.
+2. **Preserva o que não é dela.** No YAML, o que está fora do bloco de uma chave editada fica como está, com comentários, ordem das chaves e estilo (a edição é por trechos de texto, não por reserialização). Dentro de um bloco reescrito os comentários se perdem, exceto o do fim de um valor de uma linha. No Markdown, o corpo é preservado byte a byte. A biblioteca só mexe no frontmatter e nos blocos gerenciados, delimitados por `<!-- pitaiya:begin <id> -->` e `<!-- pitaiya:end <id> -->`.
 3. **Cada campo tem dono.** O schema marca cada campo como `human` (declarado pelo usuário, como a `criticality`) ou `pitaiya` (mantido por nós). Mudar um campo humano exige `Override`. Sem ele, o método devolve `ErrHumanOwned` e o arquivo não muda.
 4. **Idempotente.** Planejar o mesmo estado duas vezes dá um `ChangeSet` vazio. Não nasce PR vazio nem ruído.
 5. **Determinística.** A mesma entrada gera os mesmos bytes: ordem de chaves estável, quebra de linha LF, nenhum carimbo de data.
@@ -70,8 +70,8 @@ O frontmatter dos documentos de contexto (`service`, `runbook` e `interface`), a
 
 Feito e testado: `Open` (que também acha os documentos pela pasta do `service.yaml`), `Manifest()` com leitores e setters, `CreateManifest`, o pacote `note` (leitura, edição do frontmatter, criação, validação) com `UpsertNote` e as checagens cruzadas, `Validate`, `Plan`, o `ChangeSet` com `ApplyDir` (que usa `os.Root`, então não sai da pasta nem por link simbólico), o editor de YAML por trechos e o pacote `owner` com a regra de dono.
 
-- **Edição por trechos de texto, não por nós.** Só chaves do nível de cima são editadas. O bloco de uma chave vai da linha dela até a última linha de conteúdo antes da próxima chave. Comentários e linhas em branco fora do bloco ficam intactos; dentro de um bloco reescrito os comentários se perdem, exceto o do fim de um valor de uma linha. Isso preserva mais do que reserializar com `yaml.v3`, que descartaria linhas em branco.
-- **Validação em código Go**, por campo. Os JSON Schemas embutidos (`schema/`) ficam para quando o `contracts` os tiver.
+- **Edição por trechos de texto.** Só chaves do nível de cima são editadas. O bloco de uma chave vai da linha dela até a última linha de conteúdo antes da próxima chave. Comentários e linhas em branco fora do bloco ficam intactos; dentro de um bloco reescrito os comentários se perdem, exceto o do fim de um valor de uma linha. Isso preserva mais do que reserializar com `yaml.v3`, que descartaria linhas em branco.
+- **Validação em código Go**, por campo. O `contracts` já tem os schemas. Os JSON Schemas embutidos (`schema/`) e a validação contra eles ainda faltam.
 - **`FileChange` sem `Diff` por enquanto.**
 - **Corpo dos documentos novos por modelo.** Cada tipo tem um modelo embutido (`note/templates/*.md.tmpl`, `text/template` com `embed`), em português, com seções para a pessoa preencher. `Spec.Body` o substitui. Só o corpo usa modelo: o frontmatter e o `service.yaml` saem do codificador de YAML, que cita e escapa, porque preencher YAML com texto quebra com um título com dois-pontos, aspas ou quebra de linha (há teste para isso). O texto de um documento existente nunca muda, e `Spec.Body` é recusado nele.
 - **Testes com arquivos.** Exemplos e saídas esperadas ficam em `testdata/` (golden, regenerados com `go test -update`, LF garantido por `.gitattributes`). Só entradas malformadas pequenas ficam no código, porque são o ponto do teste.
@@ -148,7 +148,7 @@ Tags semânticas `vX.Y.Z`. Os serviços fixam a versão no `go.mod`. O repo é p
 
 ## Em aberto
 
-- **Fonte do schema.** O `contracts` é a fonte da verdade. Como ele está vazio, os schemas começam em `schema/` e se mudam para lá depois, com um teste que acuse divergência. A reconciliação com o `contracts` fica para depois.
+- **Fonte do schema.** O `contracts` é a fonte da verdade e já tem os schemas do `service.yaml` e do frontmatter. Falta o SDK validar o que gera contra eles, fixando uma tag, e conferir se as regras em Go e os schemas dizem o mesmo.
 - **Formato dos documentos:** definido em [frontmatter.md](frontmatter.md). Restam os pontos em aberto dele.
 - **Protocolo JSON do binário**, quando o desktop passar a editar metadados.
 - **`pull_request.open`** do `ms-integrations` precisa aceitar `delete` além de `create` e `update`, para entregar um `ChangeSet` completo.

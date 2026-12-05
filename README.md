@@ -6,7 +6,7 @@ Veja o [desenho](docs/design.md), o [formato dos documentos](docs/frontmatter.md
 
 ## Estado
 
-Em Go. Já funcionam a leitura, a edição e a criação do `service.yaml` e dos documentos de contexto, preservando comentários, linhas em branco e o texto dos documentos, e o `ChangeSet`. Faltam o binário para o `desktop-app`, as migrações e remover ou mover documentos. Veja o estado no [desenho](docs/design.md).
+Em Go. Já funcionam a leitura, a edição e a criação do `service.yaml` e dos documentos de contexto, preservando comentários, linhas em branco e o texto dos documentos, e o `ChangeSet`. Faltam o binário `sdk-writer`, as migrações e remover ou mover documentos. Veja o estado no [desenho](docs/design.md).
 
 ## Uso
 
