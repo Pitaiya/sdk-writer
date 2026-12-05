@@ -8,7 +8,7 @@ Biblioteca de **escrita padronizada** dos arquivos que a Pitaiya mantém no repo
 
 - **Escritor único:** o `ms-context-manager` é o único componente que escreve esses arquivos, e usa esta biblioteca. Scanners nunca escrevem no repo do cliente.
 - **Sem efeito colateral:** a biblioteca não grava no disco, não faz commit e não fala com o GitHub. A entrega por PR é do `ms-integrations`.
-- **Preserva o que não é dela:** edição de YAML por nós (comentários e ordem preservados) e corpo do Markdown intocado, fora dos campos e dos blocos gerenciados.
+- **Preserva o que não é dela:** edição de YAML por trechos de texto (comentários e ordem preservados fora do bloco editado) e corpo do Markdown intocado, fora dos campos e dos blocos gerenciados.
 - **Cada campo tem dono** (`human` ou `pitaiya`). Campo humano só muda com `Override`.
 - **Idempotente e determinística:** planejar o mesmo estado dá `ChangeSet` vazio, e a mesma entrada gera os mesmos bytes.
 - **Versionada:** `schema_version` em cada arquivo, com `Migrate`.
