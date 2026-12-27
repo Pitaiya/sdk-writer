@@ -359,3 +359,181 @@ func TestALegacySummaryIsKeptAndOnlyWarned(t *testing.T) {
 		t.Fatalf("warnings = %v", warns)
 	}
 }
+
+func intPtr(v int) *int { return &v }
+
+func TestAIBlockIsHumanOwnedAndKeepsCommentsOutside(t *testing.T) {
+	src := `schema_version: 1
+id: payments # do not rename
+kind: service
+stack: [go]
+context:
+  docs_dir: docs
+
+# ai policy header
+ai:
+  mode: diagnose
+  cooldown_minutes: 30
+
+# scanners section
+criticality: high
+`
+	m := parse(t, src)
+
+	ai, ok := m.AI()
+	if !ok || ai.Mode != AIDiagnose || ai.CooldownMinutes == nil || *ai.CooldownMinutes != 30 {
+		t.Fatalf("AI = %+v, %v", ai, ok)
+	}
+	if _, ok := parse(t, sample).AI(); ok {
+		t.Fatal("manifest without ai must report not declared")
+	}
+
+	if err := m.SetAI(AI{Mode: AIOff}); !errors.Is(err, ErrHumanOwned) || !strings.Contains(err.Error(), "ai") {
+		t.Fatalf("changing ai without Override: %v", err)
+	}
+	if err := m.SetAI(AI{CooldownMinutes: intPtr(30), Mode: AIDiagnose}); err != nil {
+		t.Fatalf("repeating ai value: %v", err)
+	}
+	if m.Modified() || string(m.Bytes()) != src {
+		t.Fatal("refused or repeated ai change must leave bytes alone")
+	}
+
+	next := AI{
+		Mode:            AIAutofix,
+		MinCriticality:  High,
+		CooldownMinutes: intPtr(60),
+		MaxOpenPRs:      intPtr(2),
+		AllowedAlerts:   []string{"unavailable", "error-rate-anomaly"},
+		ExcludedPaths:   []string{"migrations/**"},
+	}
+	if err := m.SetAI(next, Override()); err != nil {
+		t.Fatalf("SetAI with Override: %v", err)
+	}
+
+	got := string(m.Bytes())
+	prefix := "schema_version: 1\nid: payments # do not rename\nkind: service\nstack: [go]\ncontext:\n  docs_dir: docs\n\n# ai policy header\n"
+	suffix := "\n# scanners section\ncriticality: high\n"
+	if !strings.HasPrefix(got, prefix) || !strings.HasSuffix(got, suffix) {
+		t.Fatalf("text outside the ai block changed:\n%s", got)
+	}
+	if diags := m.Validate(); len(diags) != 0 {
+		t.Fatalf("diagnostics = %v", diags)
+	}
+	readBack, ok := m.AI()
+	if !ok || readBack.Mode != AIAutofix || readBack.MaxOpenPRs == nil || *readBack.MaxOpenPRs != 2 || !slices.Equal(readBack.AllowedAlerts, next.AllowedAlerts) {
+		t.Fatalf("AI after SetAI = %+v, %v", readBack, ok)
+	}
+}
+
+func TestSetAIFillsMissingBlockAndWritesEmptyMapping(t *testing.T) {
+	m := parse(t, sample)
+	if err := m.SetAI(AI{}); err != nil {
+		t.Fatalf("filling absent ai: %v", err)
+	}
+	if !strings.Contains(string(m.Bytes()), "ai: {}") {
+		t.Fatalf("empty ai must render as flow mapping {}:\n%s", m.Bytes())
+	}
+	after := string(m.Bytes())
+	if err := m.SetAI(AI{}); err != nil || string(m.Bytes()) != after {
+		t.Fatalf("repeating empty ai must be a no-op: %v\n%s", err, m.Bytes())
+	}
+
+	empty := parse(t, sample+"ai: {}\n")
+	if ai, ok := empty.AI(); !ok || ai.Mode != "" || ai.MinCriticality != "" || ai.CooldownMinutes != nil || ai.MaxOpenPRs != nil || len(ai.AllowedAlerts) != 0 || len(ai.ExcludedPaths) != 0 {
+		t.Fatalf("ai: {} must decode to declared zero AI: %+v %v", ai, ok)
+	}
+	if diags := empty.Validate(); len(diags) != 1 {
+		t.Fatalf("only the docs_dir warning is expected: %v", diags)
+	}
+	for _, d := range empty.Validate() {
+		if strings.Contains(d.Message, `"ai"`) {
+			t.Fatalf("ai must be a known field, got warning: %v", d)
+		}
+	}
+}
+
+func TestAISetterRefusesInvalidValuesAndNewerVersion(t *testing.T) {
+	sampleYAML := sample + "ai:\n  mode: diagnose\n"
+	invalid := map[string]AI{
+		"mode":            {Mode: "auto"},
+		"min_criticality": {MinCriticality: "urgent"},
+		"cooldown":        {CooldownMinutes: intPtr(-1)},
+		"max_open_prs":    {MaxOpenPRs: intPtr(-1)},
+		"empty_alert":     {AllowedAlerts: []string{""}},
+		"repeated_alert":  {AllowedAlerts: []string{"unavailable", "unavailable"}},
+		"empty_excluded":  {ExcludedPaths: []string{""}},
+	}
+	for name, ai := range invalid {
+		m := parse(t, sampleYAML)
+		if err := m.SetAI(ai, Override()); !errors.Is(err, ErrInvalid) {
+			t.Fatalf("%s: err = %v", name, err)
+		}
+		if string(m.Bytes()) != sampleYAML {
+			t.Fatalf("%s: invalid change modified the file", name)
+		}
+	}
+
+	zeros := parse(t, sample)
+	if err := zeros.SetAI(AI{CooldownMinutes: intPtr(0), MaxOpenPRs: intPtr(0)}); err != nil {
+		t.Fatalf("zero limits are allowed: %v", err)
+	}
+
+	readOnly := parse(t, strings.Replace(sampleYAML, "schema_version: 1", "schema_version: 2", 1))
+	if err := readOnly.SetAI(AI{}, Override()); !errors.Is(err, ErrUnsupportedVersion) {
+		t.Fatalf("newer schema_version: %v", err)
+	}
+}
+
+func TestValidateReportsAIProblemsWithLine(t *testing.T) {
+	cases := map[string]string{
+		"mode":        "ai:\n  mode: auto\n",
+		"min_crit":    "ai:\n  min_criticality: urgent\n",
+		"cooldown":    "ai:\n  cooldown_minutes: -1\n",
+		"prs":         "ai:\n  max_open_prs: -3\n",
+		"empty_alert": "ai:\n  allowed_alerts: ['']\n",
+		"dup_alert":   "ai:\n  allowed_alerts: [unavailable, unavailable]\n",
+		"empty_excl":  "ai:\n  excluded_paths: ['']\n",
+		"wrong_type":  "ai:\n  max_open_prs: many\n",
+	}
+	for name, block := range cases {
+		src := "schema_version: 1\nid: payments\nkind: service\nstack: [go]\ncontext:\n  docs_dir: docs\n" + block
+		errs := messages(parse(t, src).Validate(), diagnostic.Error)
+		if len(errs) != 1 {
+			t.Fatalf("%s: expected one error, got %v", name, errs)
+		}
+	}
+
+	for _, src := range []string{
+		"schema_version: 1\nid: payments\nkind: service\nstack: [go]\ncontext:\n  docs_dir: docs\nai: nope\n",
+		"schema_version: 1\nid: payments\nkind: service\nstack: [go]\ncontext:\n  docs_dir: docs\nai:\n",
+	} {
+		m := parse(t, src)
+		for _, d := range m.Validate() {
+			if d.Severity == diagnostic.Error && strings.Contains(d.Message, "ai must be a mapping") {
+				if d.Line != 7 {
+					t.Fatalf("ai problem reported on line %d, want 7", d.Line)
+				}
+			}
+		}
+		if errs := messages(m.Validate(), diagnostic.Error); !slices.Contains(errs, "ai must be a mapping") {
+			t.Fatalf("expected mapping error in %v", errs)
+		}
+	}
+}
+
+func TestNewWithAI(t *testing.T) {
+	m, err := New("service.yaml", Spec{
+		ID: "payments", Kind: "service", DocsDir: "docs",
+		AI: &AI{Mode: AIOff, MinCriticality: Critical},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ai, ok := m.AI()
+	if !ok || ai.Mode != AIOff || ai.MinCriticality != Critical || !strings.Contains(string(m.Bytes()), "ai:\n") || len(m.Validate()) != 0 {
+		t.Fatalf("New with AI:\n%s\ndiags=%v", m.Bytes(), m.Validate())
+	}
+	if _, err := New("service.yaml", Spec{ID: "payments", Kind: "service", AI: &AI{Mode: "auto"}}); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("New with invalid AI: %v", err)
+	}
+}

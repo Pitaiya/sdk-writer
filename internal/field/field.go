@@ -13,8 +13,19 @@ const (
 	Criticality   = "criticality"
 	Context       = "context"
 	DocsDir       = "docs_dir"
+	AI            = "ai"
 	// Scanners belongs to the parrot, which reads it from service.yaml.
 	Scanners = "scanners"
+)
+
+// Keys of the ai block of service.yaml.
+const (
+	Mode            = "mode"
+	MinCriticality  = "min_criticality"
+	CooldownMinutes = "cooldown_minutes"
+	MaxOpenPRs      = "max_open_prs"
+	AllowedAlerts   = "allowed_alerts"
+	ExcludedPaths   = "excluded_paths"
 )
 
 // Keys of the frontmatter of a context document. SchemaVersion and ID are

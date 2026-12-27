@@ -10,6 +10,7 @@ Biblioteca de **escrita padronizada** dos arquivos que a Pitaiya mantém no repo
 - **Sem efeito colateral:** a biblioteca não grava no disco, não faz commit e não fala com o GitHub. A entrega por PR é do `ms-integrations`.
 - **Preserva o que não é dela:** edição de YAML por trechos de texto (comentários e ordem preservados fora do bloco editado) e corpo do Markdown intocado, fora dos campos e dos blocos gerenciados.
 - **Cada campo tem dono** (`human` ou `pitaiya`). Campo humano só muda com `Override`.
+- **Bloco `ai` é propriedade humana:** o bloco `ai` do `service.yaml` (`mode` `off`/`diagnose`/`autofix`, padrão `diagnose` quando omitido, e guardrails `min_criticality`, `cooldown_minutes`, `max_open_prs`, `allowed_alerts`, `excluded_paths`) é lido por `Manifest().AI()` e editado como bloco por `Manifest().SetAI()`. Preencher um `ai` ausente ou repetir o valor atual não exige `Override`; mudar um valor declarado exige, e a edição preserva comentários e chaves fora do bloco. A dona de IA (`ms-ai-hub`) trata `ai` como somente leitura no próprio validador de diffs.
 - **Idempotente e determinística:** planejar o mesmo estado dá `ChangeSet` vazio, e a mesma entrada gera os mesmos bytes.
 - **Versionada:** `schema_version` em cada arquivo, com `Migrate`.
 - **Linguagem: Go** (confirmado em 2026-12-01).
