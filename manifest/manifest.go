@@ -55,13 +55,32 @@ const (
 	Critical Level = "critical"
 )
 
+// AIMode is an operation mode of the ai block.
+type AIMode string
+
+const (
+	AIOff      AIMode = "off"
+	AIDiagnose AIMode = "diagnose"
+	AIAutofix  AIMode = "autofix"
+)
+
 // Interface is an entry of `interfaces`.
 type Interface struct {
 	Name     string `yaml:"name"`
 	Protocol string `yaml:"protocol"`
 }
 
-// Spec describes a new service.yaml. DocsDir and Criticality are optional.
+// AI is the ai block of service.yaml. Mode defaults to diagnose when omitted.
+type AI struct {
+	Mode            AIMode   `yaml:"mode,omitempty"`
+	MinCriticality  Level    `yaml:"min_criticality,omitempty"`
+	CooldownMinutes *int     `yaml:"cooldown_minutes,omitempty"`
+	MaxOpenPRs      *int     `yaml:"max_open_prs,omitempty"`
+	AllowedAlerts   []string `yaml:"allowed_alerts,omitempty"`
+	ExcludedPaths   []string `yaml:"excluded_paths,omitempty"`
+}
+
+// Spec describes a new service.yaml. DocsDir, Criticality and AI are optional.
 type Spec struct {
 	ID           string
 	Kind         string
@@ -70,14 +89,16 @@ type Spec struct {
 	Dependencies []string
 	Criticality  Level
 	DocsDir      string
+	AI           *AI
 }
 
 var (
 	idPattern = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
 	kinds     = []string{"service", "worker", "app", "contracts"}
 	levels    = []Level{Low, Medium, High, Critical}
+	modes     = []AIMode{AIOff, AIDiagnose, AIAutofix}
 	// scanners belongs to the parrot, which reads it from this file.
-	known = []string{field.SchemaVersion, field.ID, field.Kind, field.Stack, field.Interfaces, field.Dependencies, field.Criticality, field.Context, field.Scanners}
+	known = []string{field.SchemaVersion, field.ID, field.Kind, field.Stack, field.Interfaces, field.Dependencies, field.Criticality, field.Context, field.AI, field.Scanners}
 )
 
 // Option adjusts a setter.
@@ -124,6 +145,10 @@ func New(path string, spec Spec) (*Manifest, error) {
 	if stack == nil {
 		stack = []string{}
 	}
+	var aiValue map[string]any
+	if spec.AI != nil {
+		aiValue = aiMap(*spec.AI)
+	}
 	fields := []struct {
 		key   string
 		value any
@@ -137,6 +162,7 @@ func New(path string, spec Spec) (*Manifest, error) {
 		{field.Dependencies, spec.Dependencies, len(spec.Dependencies) == 0},
 		{field.Criticality, string(spec.Criticality), spec.Criticality == ""},
 		{field.Context, map[string]any{field.DocsDir: spec.DocsDir}, spec.DocsDir == ""},
+		{field.AI, aiValue, spec.AI == nil},
 	}
 	for _, f := range fields {
 		if f.skip {
@@ -165,9 +191,70 @@ func checkSpec(s Spec) error {
 		}
 	}
 	if s.DocsDir != "" {
-		return checkDocsDir(s.DocsDir)
+		if err := checkDocsDir(s.DocsDir); err != nil {
+			return err
+		}
+	}
+	if s.AI != nil {
+		return checkAI(*s.AI)
 	}
 	return nil
+}
+
+func checkAI(ai AI) error {
+	if ai.Mode != "" && !slices.Contains(modes, ai.Mode) {
+		return fmt.Errorf("%w: ai.mode %q must be one of off, diagnose, autofix", ErrInvalid, ai.Mode)
+	}
+	if ai.MinCriticality != "" && !slices.Contains(levels, ai.MinCriticality) {
+		return fmt.Errorf("%w: ai.min_criticality %q must be one of low, medium, high, critical", ErrInvalid, ai.MinCriticality)
+	}
+	if ai.CooldownMinutes != nil && *ai.CooldownMinutes < 0 {
+		return fmt.Errorf("%w: ai.cooldown_minutes must be 0 or more", ErrInvalid)
+	}
+	if ai.MaxOpenPRs != nil && *ai.MaxOpenPRs < 0 {
+		return fmt.Errorf("%w: ai.max_open_prs must be 0 or more", ErrInvalid)
+	}
+	if err := checkAIList(ai.AllowedAlerts, field.AllowedAlerts, true); err != nil {
+		return err
+	}
+	return checkAIList(ai.ExcludedPaths, field.ExcludedPaths, false)
+}
+
+func checkAIList(values []string, name string, unique bool) error {
+	seen := map[string]bool{}
+	for _, v := range values {
+		if v == "" {
+			return fmt.Errorf("%w: ai.%s entries must not be empty", ErrInvalid, name)
+		}
+		if unique && seen[v] {
+			return fmt.Errorf("%w: ai.%s entry %q is listed twice", ErrInvalid, name, v)
+		}
+		seen[v] = true
+	}
+	return nil
+}
+
+func aiMap(ai AI) map[string]any {
+	out := map[string]any{}
+	if ai.Mode != "" {
+		out[field.Mode] = string(ai.Mode)
+	}
+	if ai.MinCriticality != "" {
+		out[field.MinCriticality] = string(ai.MinCriticality)
+	}
+	if ai.CooldownMinutes != nil {
+		out[field.CooldownMinutes] = *ai.CooldownMinutes
+	}
+	if ai.MaxOpenPRs != nil {
+		out[field.MaxOpenPRs] = *ai.MaxOpenPRs
+	}
+	if len(ai.AllowedAlerts) > 0 {
+		out[field.AllowedAlerts] = ai.AllowedAlerts
+	}
+	if len(ai.ExcludedPaths) > 0 {
+		out[field.ExcludedPaths] = ai.ExcludedPaths
+	}
+	return out
 }
 
 func checkLevel(l Level) error {
@@ -292,6 +379,25 @@ func (m *Manifest) SetDependencies(ids []string, opts ...Option) error {
 		ids = []string{}
 	}
 	return m.write(field.Dependencies, ids, opts)
+}
+
+// AI is the declared ai block, and false when the file does not declare it.
+func (m *Manifest) AI() (AI, bool) {
+	var ai AI
+	if !m.doc.Has(field.AI) {
+		return AI{}, false
+	}
+	_ = m.doc.Decode(field.AI, &ai)
+	return ai, true
+}
+
+// SetAI writes the ai block. Filling in an absent block or repeating its current
+// value needs no Override; replacing a different value does.
+func (m *Manifest) SetAI(ai AI, opts ...Option) error {
+	if err := checkAI(ai); err != nil {
+		return err
+	}
+	return m.write(field.AI, aiMap(ai), opts)
 }
 
 // SetCriticality writes the declared criticality.
@@ -431,6 +537,19 @@ func (m *Manifest) validateOptional(bad func(key, msg string)) {
 	if m.doc.Has(field.Criticality) {
 		if err := checkLevel(Level(m.text(field.Criticality))); err != nil {
 			bad(field.Criticality, err.Error())
+		}
+	}
+	if m.doc.Has(field.AI) {
+		var raw map[string]any
+		if err := m.doc.Decode(field.AI, &raw); err != nil || raw == nil {
+			bad(field.AI, "ai must be a mapping")
+		} else {
+			var ai AI
+			if err := m.doc.Decode(field.AI, &ai); err != nil {
+				bad(field.AI, "ai fields have invalid types")
+			} else if err := checkAI(ai); err != nil {
+				bad(field.AI, err.Error())
+			}
 		}
 	}
 	if m.doc.Has(field.Interfaces) {
